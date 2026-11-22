@@ -55,7 +55,7 @@ void HelloRobot::init() {
     hive_state_array_offset.emplace(config.states); // Hive offset state
 
     // Link Logger and CLI
-    SystemLog.bind_cli_buffer(cli_buffer);
+    SystemLog.bind_cli_buffer(cli_buffer.data());
     
     // start the main loop watchdog
     watchdog.start();
@@ -432,7 +432,7 @@ void HelloRobot::process_cli() {
                 
                 // \r moves to the start of the line, \033[K erases it, then we redraw
                 Serial.print("\r\033[KRobot> ");
-                Serial.print(cli_buffer);
+                Serial.print(cli_buffer.data());
             }
             continue;
         }
@@ -459,7 +459,7 @@ void HelloRobot::process_cli() {
 
             // --- THE PARSER ---
             // 1. Extract the very first word
-            char* cmd_str = strtok(cli_buffer, " ");
+            char* cmd_str = strtok(cli_buffer.data(), " ");
             
             if (cmd_str != nullptr) {
                 bool found = false;
@@ -480,18 +480,18 @@ void HelloRobot::process_cli() {
             }
 
             cli_index = 0;
-            cli_buffer[0] = '\0';
+            std::get<0>(cli_buffer) = '\0';
             if (num_active_views == 0) {
                 Serial.print("\r\nRobot> ");
             }
         } 
-        else if (cli_index < 63) {
+        else if (cli_index < cli_buffer.size()-1) {
 			cli_buffer[cli_index++] = c;
             cli_buffer[cli_index] = '\0'; // keep it null-terminated
             
             // Clear the line and  redraw the buffer on every keystroke
             Serial.print("\r\033[KRobot> ");
-            Serial.print(cli_buffer);
+            Serial.print(cli_buffer.data());
         }
     }
 }

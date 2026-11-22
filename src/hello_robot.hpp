@@ -1,5 +1,6 @@
 #pragma once
 #include <Arduino.h>
+#include <array>
 #include <optional>
 
 #include "sensors/can/can_manager.hpp"
@@ -42,6 +43,9 @@ extern "C" void reset_teensy(void);
 // Loop constants
 #define LOOP_FREQ 1000
 #define HEARTBEAT_FREQ 2
+
+// Macro to avoid magic numbers to denote the cli buffers size
+#define CLI_BUFFER_SIZE 64
 
 // Safety constants
 /// @brief A loop longer than this (twice the nominal period) is considered slow and disarms the motors.
@@ -159,9 +163,9 @@ class HelloRobot {
     uint32_t last_redraw_time = 0;
     /// @brief refresh rate in milliseconds
     uint32_t redraw_interval = 1000; 
-	/// @brief CLI Buffer
-    char cli_buffer[64] = {0};
-	/// @brief index for cli_buffer
+    /// @brief CLI Buffer
+    std::array<char, 64> cli_buffer = {0};
+    /// @brief index for cli_buffer
     uint8_t cli_index = 0;
 	/// @brief flag for live CLI printing
     bool live_profiler_active = false;
