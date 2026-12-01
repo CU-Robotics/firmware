@@ -160,6 +160,8 @@ private:
     PIDFilter pidp[3];
     /// @brief filter for calculating pid velocity controller outputs. 3 for x, y, and chassis angle
     PIDFilter pidv[3];
+    /// @brief filters for calculating low level velocity controller outputs, one per drive motor
+    PIDFilter pid_low[4];
     /// @brief outputs of the pid position controller
     float outputp[4];
     /// @brief outputs of the pid velocity controller
@@ -376,8 +378,8 @@ private:
 
     /// @brief filter for controlling meters/second
     PIDFilter pid_high;
-    /// @brief filter for controlling motor velocity
-    PIDFilter pid_low;
+    /// @brief filters for controlling motor velocity, one per flywheel motor
+    PIDFilter pid_low[3];
 
     /// @brief flywheel motor 1
     std::shared_ptr<Motor> flywheel_motor_1;
@@ -441,7 +443,7 @@ public:
     inline void reset() {
         Controller::reset();
         pid_high.sumError = 0.0;
-        pid_low.sumError = 0.0;
+        for (PIDFilter& pid : pid_low) pid.sumError = 0.0;
         flywheel_error_monitor = ErrorMonitor{};
     }
 };

@@ -6,6 +6,7 @@
 #include "sensors/can/can_manager.hpp"
 #include "state.hpp"
 #include "utils/timing.hpp"
+#include "filters/filtered_derivative.hpp"
 #include "sensors/encoder_source.hpp"
 #include "sensors/gyro_source.hpp"
 #include "sensors/sensor_manager.hpp"
@@ -139,6 +140,8 @@ private:
     float current_pitch_velocity = 0;
     /// @brief previous calculated pitch velocity
     float previous_pitch_velocity = 0;
+    /// @brief differentiates the pitch encoder angle
+    FilteredDerivative pitch_velocity_derivative;
     /// @brief current calculated roll velocity
     float current_roll_velocity = 0;
     /// @brief previous calculated roll velocity

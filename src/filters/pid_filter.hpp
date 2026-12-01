@@ -1,6 +1,7 @@
 #pragma once
 #include "math.h"
 #include <Arduino.h>
+#include "filtered_derivative.hpp"
 
 
 /// @brief PIDF filter used in controls. Gains are configurable via K
@@ -16,8 +17,8 @@ struct PIDFilter {
 
     /// @brief integrated error
     float sumError = 0;
-    /// @brief previous error
-    float prevError = 0;
+    /// @brief filtered derivative of the error
+    FilteredDerivative derivative;
 
     /// @brief target
     float setpoint = 0;
@@ -42,8 +43,7 @@ struct PIDFilter {
         if (error < -PI && wrap) error += 2 * PI;
         // if(wrap) Serial.println(error);
         sumError += error * dt;
-        float output = (kp * error) + (kd * ((error - prevError) / dt)) + kf;
-        prevError = error;
+        float output = (kp * error) + (kd * derivative.filter(error, dt, wrap)) + kf;
         if (fabs(output) > 1.0 && bound) output /= fabs(output);
         return output;
     }

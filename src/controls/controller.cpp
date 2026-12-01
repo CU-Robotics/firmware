@@ -224,7 +224,7 @@ void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& e
 
         // Low level velocity controller
         for (int i = 0; i < 4; i++) {
-            PIDFilter pid;
+            PIDFilter& pid = pid_low[i];
             pid.setpoint = motor_velocity[i];
             pid.measurement = drive_motors[i]->get_state().speed;
             pid.kp = low_level_velocity_controller.gains.p;
@@ -288,7 +288,7 @@ void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& e
 
         // Low level velocity controller
         for (int i = 0; i < 4; i++) {
-            PIDFilter pid;
+            PIDFilter& pid = pid_low[i];
             pid.setpoint = motor_velocity[i];
             pid.measurement = drive_motors[i]->get_state().speed;
             pid.kp = low_level_velocity_controller.gains.p;
@@ -409,19 +409,19 @@ void FlywheelController::step(RobotStateArray& reference_array, RobotStateArray&
     std::shared_ptr<Motor> flywheel_motors[3] = { flywheel_motor_1, flywheel_motor_2, flywheel_motor_3 };
 
     for (int i = 0; i < num_flywheel_motors; i++) {
-        pid_low.kp = low_level_velocity_controller.gains.p;
-        pid_low.ki = low_level_velocity_controller.gains.i;
-        pid_low.kd = low_level_velocity_controller.gains.d;
-        pid_low.kf = low_level_velocity_controller.gains.f;
+        pid_low[i].kp = low_level_velocity_controller.gains.p;
+        pid_low[i].ki = low_level_velocity_controller.gains.i;
+        pid_low[i].kd = low_level_velocity_controller.gains.d;
+        pid_low[i].kf = low_level_velocity_controller.gains.f;
 
         if (!flywheel_motors[i]) {
             continue; // Skip if the motor is not initialized
         }
 
-        pid_low.setpoint = target_motor_velocity * flywheel_directions[i];
-        pid_low.measurement = flywheel_motors[i]->get_state().speed;
+        pid_low[i].setpoint = target_motor_velocity * flywheel_directions[i];
+        pid_low[i].measurement = flywheel_motors[i]->get_state().speed;
 
-        flywheel_motors[i]->write_motor_torque(pid_low.filter(dt, true, false));
+        flywheel_motors[i]->write_motor_torque(pid_low[i].filter(dt, true, false));
     }
 }
 

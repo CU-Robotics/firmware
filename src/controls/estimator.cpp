@@ -251,8 +251,9 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     if (dt > .1) {
         dt = 0; // first dt loop generates huge time so check for that
         current_pitch_velocity = 0;
+        pitch_velocity_derivative.reset();
     } else {
-        current_pitch_velocity = (pitch_enc_angle - previous_state_array[pitch_state].get_position()) / dt;
+        current_pitch_velocity = pitch_velocity_derivative.filter(pitch_enc_angle, dt, true);
     }
 
     yaw_angle += current_yaw_velocity * (dt);
