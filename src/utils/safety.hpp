@@ -68,8 +68,7 @@ namespace safety {
     /// @param errortype The severity, which determines whether to return or halt
     /// @param args Variadic arguments to be formatted into the message
     /// @tparam Args The types of the variadic arguments
-    template<typename... Args>
-        requires(printable<Args> && ...)
+    template<printable... Args>
     inline void safety_procedure(const char* message, errorSeverity errortype, Args &&... args) {
     #ifdef FW_SIMULATION
 
@@ -97,9 +96,7 @@ namespace safety {
             SystemLog.error(Subsystem::GENERAL, "Safety procedure triggered but no safety function registered!");
         }
 
-        // Please let me fix doxegen.
         char msg_buf[512];
-        // Dont take this too seriously im just tryna fix doxegen it compiles and builds fine 
         std::snprintf(msg_buf, sizeof(msg_buf), message, std::forward<Args>(args)...);
         if (errortype == errorSeverity::Warning) {
             SystemLog.warn(Subsystem::GENERAL, "%s: %s", severity_name, msg_buf);
@@ -126,8 +123,7 @@ namespace safety {
     /// @param message The message to print if the condition is not met
     /// @param args Variadic arguments to be formatted into the message
     /// @tparam Args The types of the variadic arguments
-    template<typename... Args>
-        requires(printable<Args> && ...)
+    template<printable... Args>
     inline void assert_or_safety_procedure(bool condition, errorSeverity errortype, const char* message, Args&&... args) {
         if (!condition) {
             safety_procedure(message, errortype, std::forward<Args>(args)...);
