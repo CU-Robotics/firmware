@@ -50,7 +50,26 @@ void SensorManager::init(const Cfg::RobotConfig& config_data, std::unique_ptr<Ro
     configure_sensors(config_data);
 
 	num_encoders = encoders.size();
+    find_required_sensors(config_data);
     initialize_sensors(isr_safe_map);
+}
+
+void SensorManager::find_required_sensors(const Cfg::RobotConfig& config_data) {
+    auto is_used = [&config_data](Cfg::SensorName name) {
+        for (const auto& estimator : config_data.estimators) {
+            for (const auto& used : estimator.generic_sensor_uses_to_names) {
+                if (used == name) return true;
+            }
+        }
+        return false;
+    };
+
+    for (const auto& encoder : encoders) {
+        if (is_used(encoder->get_name())) {
+            required_encoders.push_back({encoder, false});
+        }
+    }
+    icm_required = icm_imu != nullptr && is_used(icm_imu->get_name());
 }
 
 void SensorManager::configure_sensors(const Cfg::RobotConfig& config_data) {
@@ -120,15 +139,15 @@ void SensorManager::read() {
     }
 }
 
-bool SensorManager::wait_for_first_read(uint32_t timeout_ms) {
+void SensorManager::wait_for_first_read(uint32_t log_interval_ms) {
     auto all_valid = [this]() {
-        for (const auto& encoder : encoders) {
-            if (!encoder->has_valid_reading()) return false;
+        for (const auto& required : required_encoders) {
+            if (!required.encoder->has_valid_reading()) return false;
         }
-        return icm_imu == nullptr || icm_imu->has_valid_reading();
+        return !icm_required || icm_imu->has_valid_reading();
     };
 
-    uint32_t start = millis();
+    uint32_t last_log = millis();
     while (true) {
         request_read();
         // let the encoder DMA chain and the ICM transfer finish before parsing
@@ -149,13 +168,60 @@ bool SensorManager::wait_for_first_read(uint32_t timeout_ms) {
 
         if (all_valid()) {
             request_read();
-            return true;
+            return;
         }
-        if (millis() - start >= timeout_ms) {
-            return false;
+        if (millis() - last_log >= log_interval_ms) {
+            last_log = millis();
+            log_sensors_without_reading();
         }
         delay(1);
     }
+}
+
+void SensorManager::log_sensors_without_reading() {
+    for (const auto& required : required_encoders) {
+        if (!required.encoder->has_valid_reading()) {
+            SystemLog.error(Subsystem::SENSORS, "Waiting for a valid reading from buff encoder %u (CS pin %u)\n",
+                static_cast<uint32_t>(required.encoder->get_name()), required.encoder->get_cs_pin());
+        }
+    }
+    if (icm_required && !icm_imu->has_valid_reading()) {
+        SystemLog.error(Subsystem::SENSORS, "Waiting for a valid reading from ICM IMU %u\n",
+            static_cast<uint32_t>(icm_imu->get_name()));
+    }
+}
+
+bool SensorManager::check_required_sensors_stale() {
+    bool any_stale = false;
+    for (auto& required : required_encoders) {
+        bool stale = required.encoder->is_stale();
+        if (stale != required.was_stale) {
+            if (stale) {
+                SystemLog.error(Subsystem::SENSORS, "Buff encoder %u (CS pin %u) stopped giving valid readings, disarming\n",
+                    static_cast<uint32_t>(required.encoder->get_name()), required.encoder->get_cs_pin());
+            } else {
+                SystemLog.info(Subsystem::SENSORS, "Buff encoder %u (CS pin %u) readings recovered\n",
+                    static_cast<uint32_t>(required.encoder->get_name()), required.encoder->get_cs_pin());
+            }
+            required.was_stale = stale;
+        }
+        any_stale |= stale;
+    }
+    if (icm_required) {
+        bool stale = icm_imu->is_stale();
+        if (stale != icm_was_stale) {
+            if (stale) {
+                SystemLog.error(Subsystem::SENSORS, "ICM IMU %u stopped giving valid readings, disarming\n",
+                    static_cast<uint32_t>(icm_imu->get_name()));
+            } else {
+                SystemLog.info(Subsystem::SENSORS, "ICM IMU %u readings recovered\n",
+                    static_cast<uint32_t>(icm_imu->get_name()));
+            }
+            icm_was_stale = stale;
+        }
+        any_stale |= stale;
+    }
+    return any_stale;
 }
 
 void SensorManager::send_to_comms() {

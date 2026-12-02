@@ -44,11 +44,17 @@ public:
     /// @brief Call each sensor's read function to update their data
     void read();
 
-    /// @brief Block until every buff encoder and the ICM have produced a valid reading.
+    /// @brief Block until every buff encoder and ICM that an estimator uses has produced a valid reading.
+    /// Never gives up: a sensor that is reseated or recovers lets boot continue without a power cycle.
+    /// Logs the names of the sensors still missing every log_interval_ms.
     /// Leaves a new read cycle requested on return, like request_read().
-    /// @param timeout_ms how long to keep trying before giving up
-    /// @return true if all sensors produced a valid reading within the timeout
-    bool wait_for_first_read(uint32_t timeout_ms);
+    /// @param log_interval_ms how often to log the sensors still missing
+    void wait_for_first_read(uint32_t log_interval_ms = 500);
+
+    /// @brief Check whether any buff encoder or ICM that an estimator uses is stale.
+    /// Logs each sensor once when it goes stale and once when it recovers. Call once per loop.
+    /// @return true if any sensor an estimator relies on has no recent valid reading
+    bool check_required_sensors_stale();
     /// @brief Call each sensor's send_to_comms function to send their data to comms
     void send_to_comms();
     /// @brief Triggers the live dashboard for any supported sensors
@@ -85,6 +91,26 @@ private:
 	std::vector<std::shared_ptr<BuffEncoder>> encoders;
 	/// @brief Pointer for the ICM IMU
 	std::shared_ptr<ICM20649> icm_imu = nullptr;
+	/// @brief A buff encoder an estimator uses, with whether it was stale at the last check
+	struct RequiredEncoder {
+		/// @brief The encoder
+		std::shared_ptr<BuffEncoder> encoder;
+		/// @brief Whether it was stale at the last check, to log changes only
+		bool was_stale = false;
+	};
+	/// @brief Buff encoders that at least one configured estimator uses
+	std::vector<RequiredEncoder> required_encoders;
+	/// @brief Whether a configured estimator uses the ICM IMU
+	bool icm_required = false;
+	/// @brief Whether the ICM was stale at the last check, to log changes only
+	bool icm_was_stale = false;
+
+	/// @brief Record which buff encoders and ICM the configured estimators use
+	/// @param config_data The robot configuration
+	void find_required_sensors(const Cfg::RobotConfig& config_data);
+
+	/// @brief Log the names of the required sensors that have not produced a valid reading yet
+	void log_sensors_without_reading();
 	/// @brief Index of which buff encoder we are currently reading from
 	volatile uint8_t encoder_index = 0;
 	/// @brief true if we are currently performing DMA reads on the buff encoders

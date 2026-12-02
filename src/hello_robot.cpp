@@ -39,11 +39,11 @@ void HelloRobot::init() {
 
     // initialize sensors
 	sensor_manager.init(config, &estimated_state_array_interrupt_safe);
-	// Begin cycle of reading sensor data. Wait for every encoder and the IMU to
-	// produce a valid reading so the estimators never start from default zeros.
-	if (!sensor_manager.wait_for_first_read(500)) {
-		safety::safety_procedure("SensorManager: sensors did not produce a valid reading within 500 ms");
-	}
+	// Begin cycle of reading sensor data. Wait for every encoder and IMU the
+	// estimators use to produce a valid reading so the estimators never start from
+	// default zeros. This waits as long as it takes and logs what it is waiting for,
+	// so a sensor that recovers (or is reseated) lets the robot boot without a power cycle.
+	sensor_manager.wait_for_first_read();
 
     estimator_manager.init(config.estimators, sensor_manager, can);
 
@@ -223,7 +223,7 @@ void HelloRobot::check_safety() {
 
     uint8_t previous_reasons = safety_state.active_reasons();
 
-    uint8_t reasons = safety_state.evaluate(transmitter_manager.is_safety_mode(), Comms::comms_layer.is_configured(), is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active);
+    uint8_t reasons = safety_state.evaluate(transmitter_manager.is_safety_mode(), Comms::comms_layer.is_configured(), is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active, sensor_manager.check_required_sensors_stale());
 
     motors_armed = safety_state.motors_armed();
 

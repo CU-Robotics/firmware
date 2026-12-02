@@ -83,6 +83,28 @@ void ICM20649::request_read() {
 }
 
 void ICM20649::read() {
+    if (parse_reading()) {
+        reads_since_valid = 0;
+        return;
+    }
+    if (reads_since_valid < UINT32_MAX) {
+        reads_since_valid++;
+    }
+    // A dead IMU must not leave its last rates in place: the gimbal estimator
+    // integrates them, so a frozen 10 rad/s would keep spinning the yaw estimate.
+    // Report zero rotation instead. The getters subtract the calibration offsets,
+    // so the raw rates are set to the offsets, not to 0.
+    if (reads_since_valid >= SENSOR_STALE_READS) {
+        gyro_X = offset_X;
+        gyro_Y = offset_Y;
+        gyro_Z = offset_Z;
+        comms_data.gyro_X = gyro_X;
+        comms_data.gyro_Y = gyro_Y;
+        comms_data.gyro_Z = gyro_Z;
+    }
+}
+
+bool ICM20649::parse_reading() {
 	if (config.communication_protocol == Cfg::CommunicationProtocol::I2C){
 		// get the event data from the sensor class
 		sensor.getEvent(&accel, &gyro, &temp);
@@ -108,6 +130,7 @@ void ICM20649::read() {
 		comms_data.gyro_Y = gyro_Y;
 		comms_data.gyro_Z = gyro_Z;
 		comms_data.temperature = temperature;
+		return true;
 	}
 	if (transfer_in_progress) {
         if (spi_event) {
@@ -129,7 +152,7 @@ void ICM20649::read() {
                 if (rx_buffer[i] != 0xFF) all_ones = false;
             }
             if (all_zero || all_ones) {
-                return;
+                return false;
             }
 
             // Parse the 14 bytes into the AdafruitIMUSensor protected variables
@@ -163,12 +186,11 @@ void ICM20649::read() {
 			comms_data.gyro_Z = gyro_Z;
 			comms_data.temperature = (raw_temp/333.87f)+21.0f; //Comfirm scaling is correct
 			has_reading = true;
-
-        } else {
-            // Transfer didn't finish. Retain old state.
-            return; 
+			return true;
         }
+        // Transfer didn't finish. Retain old state.
     }
+    return false;
 }
 
 void ICM20649::send_to_comms() const {

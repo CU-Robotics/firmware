@@ -80,9 +80,18 @@ public:
     /// @return true once m_angle holds real encoder data
     inline bool has_valid_reading() const override { return m_has_valid_reading; }
 
+    /// @brief Whether the encoder has gone SENSOR_STALE_READS reads without a valid reading,
+    /// or has never produced one. get_angle() then holds the last good angle, not a live one.
+    /// @return true if the angle should not be trusted
+    inline bool is_stale() const { return !m_has_valid_reading || m_reads_since_valid >= SENSOR_STALE_READS; }
+
     /// @brief Get the configured name of this encoder
     /// @return The name of this encoder
     inline Cfg::SensorName get_name() const { return config_data.encoder_name; }
+
+    /// @brief Get the chip select pin of this encoder, to find it on the robot
+    /// @return The SPI chip select pin
+    inline uint32_t get_cs_pin() const { return config_data.spi_cs; }
  
     /// @brief Print the data for debugging
     void print() const;
@@ -114,6 +123,12 @@ private:
     float m_angle = 0.f;
     /// @brief true once a reading has passed the CRC and status checks
     bool m_has_valid_reading = false;
+    /// @brief read() calls since the last valid reading
+    uint32_t m_reads_since_valid = 0;
+
+    /// @brief Parse the last DMA response into m_angle
+    /// @return true if a new valid angle was parsed, false if it was rejected or not ready
+    bool parse_reading();
 
     /// @brief Configuration data for the encoder
     const Cfg::BuffEncoder& config_data;
