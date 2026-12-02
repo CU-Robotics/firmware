@@ -62,6 +62,10 @@ void ICM20649::init() {
 
     Serial.printf("ICM CALIBRATION COMPLETE! Offsets: X: %f, Y: %f, Z: %f\n", gyro_offset_x, gyro_offset_y, gyro_offset_z);
 
+    // Calibration reads set has_reading. Clear it so only reads taken after
+    // init count as the first valid reading.
+    has_reading = false;
+
 
 }
 void ICM20649::request_read() {
@@ -116,6 +120,17 @@ void ICM20649::read() {
             transfer_in_progress = false;
 
             arm_dcache_delete(rx_buffer, sizeof(rx_buffer));
+
+            // A dead or unplugged sensor holds MISO low or high, so every data byte
+            // reads 0x00 or 0xFF. Reject that frame instead of parsing it as zeros.
+            bool all_zero = true, all_ones = true;
+            for (int i = 1; i < 15; i++) {
+                if (rx_buffer[i] != 0x00) all_zero = false;
+                if (rx_buffer[i] != 0xFF) all_ones = false;
+            }
+            if (all_zero || all_ones) {
+                return;
+            }
 
             // Parse the 14 bytes into the AdafruitIMUSensor protected variables
 			
