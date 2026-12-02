@@ -137,7 +137,15 @@ bool SensorManager::wait_for_first_read(uint32_t timeout_ms) {
             yield();
         }
         delayMicroseconds(200);
-        read();
+        // Only parse the sensors being waited on. read() would also run sensors
+        // with side effects, like StereoCamTrigger firing pulses and consuming
+        // Hive commands, before the main loop starts.
+        for (const auto& encoder : encoders) {
+            encoder->read();
+        }
+        if (icm_imu != nullptr) {
+            icm_imu->read();
+        }
 
         if (all_valid()) {
             request_read();
