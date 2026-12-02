@@ -42,8 +42,9 @@ void BuffEncoder::isr_stop_transfer(EventResponderRef spi_event) {
 void BuffEncoder::read() {
     if (parse_reading()) {
         m_reads_since_valid = 0;
-    } else if (m_reads_since_valid < UINT32_MAX) {
-        m_reads_since_valid++;
+    } else if (m_reads_since_valid < SENSOR_STALE_READS && ++m_reads_since_valid == SENSOR_STALE_READS) {
+        SystemLog.error(Subsystem::SENSORS, "Pin: %u, buff encoder %u stopped giving valid readings\n",
+            config_data.spi_cs, static_cast<uint32_t>(config_data.encoder_name));
     }
 }
 
@@ -101,7 +102,6 @@ bool BuffEncoder::parse_reading() {
 
     // assign angle
     m_angle = radians;
-    m_has_valid_reading = true;
 
     // Serial.printf("Buff Encoder %u - angle: %f\n", static_cast<uint32_t>(config_data.encoder_name), m_angle);
 

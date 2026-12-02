@@ -50,26 +50,7 @@ void SensorManager::init(const Cfg::RobotConfig& config_data, std::unique_ptr<Ro
     configure_sensors(config_data);
 
 	num_encoders = encoders.size();
-    find_required_sensors(config_data);
     initialize_sensors(isr_safe_map);
-}
-
-void SensorManager::find_required_sensors(const Cfg::RobotConfig& config_data) {
-    auto is_used = [&config_data](Cfg::SensorName name) {
-        for (const auto& estimator : config_data.estimators) {
-            for (const auto& used : estimator.generic_sensor_uses_to_names) {
-                if (used == name) return true;
-            }
-        }
-        return false;
-    };
-
-    for (const auto& encoder : encoders) {
-        if (is_used(encoder->get_name())) {
-            required_encoders.push_back({encoder, false});
-        }
-    }
-    icm_required = icm_imu != nullptr && is_used(icm_imu->get_name());
 }
 
 void SensorManager::configure_sensors(const Cfg::RobotConfig& config_data) {
@@ -114,6 +95,20 @@ void SensorManager::configure_sensors(const Cfg::RobotConfig& config_data) {
     for (const auto& stereo_cam_trigger_config : config_data.stereo_cam_triggers) {
         sensors.emplace(stereo_cam_trigger_config.camera_trigger_name, std::make_shared<StereoCamTrigger>(stereo_cam_trigger_config));
     }
+
+    // Only sensors an estimator uses hold up boot or disarm the robot when they go stale
+    auto used_by_estimator = [&config_data](Cfg::SensorName name) {
+        for (const auto& estimator : config_data.estimators) {
+            for (const auto& used : estimator.generic_sensor_uses_to_names) {
+                if (used == name) return true;
+            }
+        }
+        return false;
+    };
+    for (const auto& encoder : encoders) {
+        if (used_by_estimator(encoder->get_name())) required_encoders.push_back(encoder);
+    }
+    icm_required = !config_data.icm_imus.empty() && used_by_estimator(config_data.icm_imus[0].imu_name);
 }
 
 void SensorManager::initialize_sensors(std::unique_ptr<RobotStateArray>* isr_safe_map){
@@ -139,14 +134,7 @@ void SensorManager::read() {
     }
 }
 
-void SensorManager::wait_for_first_read(uint32_t log_interval_ms) {
-    auto all_valid = [this]() {
-        for (const auto& required : required_encoders) {
-            if (!required.encoder->has_valid_reading()) return false;
-        }
-        return !icm_required || icm_imu->has_valid_reading();
-    };
-
+void SensorManager::wait_for_first_read() {
     uint32_t last_log = millis();
     while (true) {
         request_read();
@@ -166,60 +154,26 @@ void SensorManager::wait_for_first_read(uint32_t log_interval_ms) {
             icm_imu->read();
         }
 
-        if (all_valid()) {
+        bool log_stale = millis() - last_log >= 500;
+        if (log_stale) last_log = millis();
+        if (!required_sensors_stale(log_stale)) {
             request_read();
             return;
-        }
-        if (millis() - last_log >= log_interval_ms) {
-            last_log = millis();
-            log_sensors_without_reading();
         }
         delay(1);
     }
 }
 
-void SensorManager::log_sensors_without_reading() {
-    for (const auto& required : required_encoders) {
-        if (!required.encoder->has_valid_reading()) {
-            SystemLog.error(Subsystem::SENSORS, "Waiting for a valid reading from buff encoder %u (CS pin %u)\n",
-                static_cast<uint32_t>(required.encoder->get_name()), required.encoder->get_cs_pin());
-        }
-    }
-    if (icm_required && !icm_imu->has_valid_reading()) {
-        SystemLog.error(Subsystem::SENSORS, "Waiting for a valid reading from ICM IMU %u\n",
-            static_cast<uint32_t>(icm_imu->get_name()));
-    }
-}
-
-bool SensorManager::check_required_sensors_stale() {
+bool SensorManager::required_sensors_stale(bool log_stale) {
     bool any_stale = false;
-    for (auto& required : required_encoders) {
-        bool stale = required.encoder->is_stale();
-        if (stale != required.was_stale) {
-            if (stale) {
-                SystemLog.error(Subsystem::SENSORS, "Buff encoder %u (CS pin %u) stopped giving valid readings, disarming\n",
-                    static_cast<uint32_t>(required.encoder->get_name()), required.encoder->get_cs_pin());
-            } else {
-                SystemLog.info(Subsystem::SENSORS, "Buff encoder %u (CS pin %u) readings recovered\n",
-                    static_cast<uint32_t>(required.encoder->get_name()), required.encoder->get_cs_pin());
-            }
-            required.was_stale = stale;
-        }
-        any_stale |= stale;
+    for (const auto& encoder : required_encoders) {
+        if (!encoder->is_stale()) continue;
+        any_stale = true;
+        if (log_stale) SystemLog.error(Subsystem::SENSORS, "No valid reading from buff encoder %u\n", static_cast<uint32_t>(encoder->get_name()));
     }
-    if (icm_required) {
-        bool stale = icm_imu->is_stale();
-        if (stale != icm_was_stale) {
-            if (stale) {
-                SystemLog.error(Subsystem::SENSORS, "ICM IMU %u stopped giving valid readings, disarming\n",
-                    static_cast<uint32_t>(icm_imu->get_name()));
-            } else {
-                SystemLog.info(Subsystem::SENSORS, "ICM IMU %u readings recovered\n",
-                    static_cast<uint32_t>(icm_imu->get_name()));
-            }
-            icm_was_stale = stale;
-        }
-        any_stale |= stale;
+    if (icm_required && icm_imu->is_stale()) {
+        any_stale = true;
+        if (log_stale) SystemLog.error(Subsystem::SENSORS, "No valid reading from the ICM IMU\n");
     }
     return any_stale;
 }

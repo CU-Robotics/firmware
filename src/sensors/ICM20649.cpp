@@ -1,5 +1,6 @@
 #include "ICM20649.hpp"
 #include "utils/safety.hpp"
+#include "utils/system_log.hpp"
 #include "comms/data/sendable.hpp"
 #include <Adafruit_ICM20X.h>
 
@@ -62,9 +63,8 @@ void ICM20649::init() {
 
     Serial.printf("ICM CALIBRATION COMPLETE! Offsets: X: %f, Y: %f, Z: %f\n", gyro_offset_x, gyro_offset_y, gyro_offset_z);
 
-    // Calibration reads set has_reading. Clear it so only reads taken after
-    // init count as the first valid reading.
-    has_reading = false;
+    // Only reads taken after calibration count as the first valid reading.
+    reads_since_valid = SENSOR_STALE_READS;
 
 
 }
@@ -87,8 +87,8 @@ void ICM20649::read() {
         reads_since_valid = 0;
         return;
     }
-    if (reads_since_valid < UINT32_MAX) {
-        reads_since_valid++;
+    if (reads_since_valid < SENSOR_STALE_READS && ++reads_since_valid == SENSOR_STALE_READS) {
+        SystemLog.error(Subsystem::SENSORS, "ICM IMU %u stopped giving valid readings\n", static_cast<uint32_t>(config.imu_name));
     }
     // A dead IMU must not leave its last rates in place: the gimbal estimator
     // integrates them, so a frozen 10 rad/s would keep spinning the yaw estimate.
@@ -120,7 +120,6 @@ bool ICM20649::parse_reading() {
 		gyro_Z = gyro.gyro.z;
 
 		temperature = temp.temperature;
-		has_reading = true;
 
 		//copy the values to the data struct
 		comms_data.accel_X = accel_X;
@@ -185,7 +184,6 @@ bool ICM20649::parse_reading() {
 			comms_data.gyro_Y = gyro_Y;
 			comms_data.gyro_Z = gyro_Z;
 			comms_data.temperature = (raw_temp/333.87f)+21.0f; //Comfirm scaling is correct
-			has_reading = true;
 			return true;
         }
         // Transfer didn't finish. Retain old state.

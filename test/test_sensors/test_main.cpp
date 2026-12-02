@@ -126,7 +126,7 @@ void test_pitch_encoder_read_returns_finite_float() {
 
 // The host SPI shim returns an all-zero response, which is how a dead encoder
 // holding MISO low looks. Every read is rejected, so the encoder never becomes
-// valid and turns stale after SENSOR_STALE_READS reads.
+// valid and stays stale.
 void test_encoder_with_dead_bus_is_stale() {
     auto cfg = make_pitch_encoder_cfg();
     BuffEncoder encoder(cfg);
@@ -135,7 +135,6 @@ void test_encoder_with_dead_bus_is_stale() {
     for (uint32_t i = 0; i < SENSOR_STALE_READS; i++) {
         encoder.read();
     }
-    TEST_ASSERT_FALSE(encoder.has_valid_reading());
     TEST_ASSERT_TRUE(encoder.is_stale());
 }
 
