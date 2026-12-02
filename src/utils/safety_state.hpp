@@ -20,6 +20,7 @@ class SafetyState {
             SLOW_LOOP = 1 << 2,             ///< The last main loop overran its time budget
             GIMBAL_POWER_OFF = 1 << 3,      ///< Ref system reports gimbal power is off
             GIMBAL_POWER_SETTLING = 1 << 4, ///< Gimbal power turned on too recently for the motors to be ready
+            SENSOR_STALE = 1 << 5,          ///< A sensor an estimator uses has stopped giving valid readings
         };
     };
 
@@ -31,8 +32,9 @@ class SafetyState {
     /// @param is_configured Whether Hive has configured the robot
     /// @param is_slow_loop Whether the last main loop overran its time budget
     /// @param gimbal_power_active Whether the ref system reports gimbal power is on
+    /// @param sensors_stale Whether a sensor an estimator uses has no recent valid reading
     /// @return The new Reason bitmask, Reason::NONE if the motors may be armed
-    uint8_t evaluate(bool transmitter_safety_engaged, bool is_configured, bool is_slow_loop, bool gimbal_power_active);
+    uint8_t evaluate(bool transmitter_safety_engaged, bool is_configured, bool is_slow_loop, bool gimbal_power_active, bool sensors_stale);
 
     /// @brief Get the reason bitmask from the most recent evaluate call
     /// @return A Reason bitmask, Reason::NONE if the motors are armed

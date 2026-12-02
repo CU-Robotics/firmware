@@ -95,6 +95,20 @@ void SensorManager::configure_sensors(const Cfg::RobotConfig& config_data) {
     for (const auto& stereo_cam_trigger_config : config_data.stereo_cam_triggers) {
         sensors.emplace(stereo_cam_trigger_config.camera_trigger_name, std::make_shared<StereoCamTrigger>(stereo_cam_trigger_config));
     }
+
+    // Only sensors an estimator uses hold up boot or disarm the robot when they go stale
+    auto used_by_estimator = [&config_data](Cfg::SensorName name) {
+        for (const auto& estimator : config_data.estimators) {
+            for (const auto& used : estimator.generic_sensor_uses_to_names) {
+                if (used == name) return true;
+            }
+        }
+        return false;
+    };
+    for (const auto& encoder : encoders) {
+        if (used_by_estimator(encoder->get_name())) required_encoders.push_back(encoder);
+    }
+    icm_required = !config_data.icm_imus.empty() && used_by_estimator(config_data.icm_imus[0].imu_name);
 }
 
 void SensorManager::initialize_sensors(std::unique_ptr<RobotStateArray>* isr_safe_map){
@@ -118,6 +132,50 @@ void SensorManager::read() {
     for(auto& [sensor_name, sensor] : sensors) {
         sensor->read();
     }
+}
+
+void SensorManager::wait_for_first_read() {
+    uint32_t last_log = millis();
+    while (true) {
+        request_read();
+        // let the encoder DMA chain and the ICM transfer finish before parsing
+        uint32_t chain_start = micros();
+        while (encoder_isr_in_progress && micros() - chain_start < 5000) {
+            yield();
+        }
+        delayMicroseconds(200);
+        // Only parse the sensors being waited on. read() would also run sensors
+        // with side effects, like StereoCamTrigger firing pulses and consuming
+        // Hive commands, before the main loop starts.
+        for (const auto& encoder : encoders) {
+            encoder->read();
+        }
+        if (icm_imu != nullptr) {
+            icm_imu->read();
+        }
+
+        bool log_stale = millis() - last_log >= 500;
+        if (log_stale) last_log = millis();
+        if (!required_sensors_stale(log_stale)) {
+            request_read();
+            return;
+        }
+        delay(1);
+    }
+}
+
+bool SensorManager::required_sensors_stale(bool log_stale) {
+    bool any_stale = false;
+    for (const auto& encoder : required_encoders) {
+        if (!encoder->is_stale()) continue;
+        any_stale = true;
+        if (log_stale) SystemLog.error(Subsystem::SENSORS, "No valid reading from buff encoder %u\n", static_cast<uint32_t>(encoder->get_name()));
+    }
+    if (icm_required && icm_imu->is_stale()) {
+        any_stale = true;
+        if (log_stale) SystemLog.error(Subsystem::SENSORS, "No valid reading from the ICM IMU\n");
+    }
+    return any_stale;
 }
 
 void SensorManager::send_to_comms() {

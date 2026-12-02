@@ -2,7 +2,7 @@
 
 SafetyState safety_state;
 
-uint8_t SafetyState::evaluate(bool transmitter_safety_engaged, bool is_configured, bool is_slow_loop, bool gimbal_power_active) {
+uint8_t SafetyState::evaluate(bool transmitter_safety_engaged, bool is_configured, bool is_slow_loop, bool gimbal_power_active, bool sensors_stale) {
     if (gimbal_power_active && !m_last_gimbal_power) {
         m_gimbal_power_timer.start();
     }
@@ -21,6 +21,9 @@ uint8_t SafetyState::evaluate(bool transmitter_safety_engaged, bool is_configure
         reasons |= Reason::GIMBAL_POWER_SETTLING;
     }
 
+    if (sensors_stale)
+        reasons |= Reason::SENSOR_STALE;
+
     m_active_reasons = reasons;
     return reasons;
 }
@@ -32,6 +35,7 @@ void SafetyState::reasons_to_string(uint8_t reasons, char* buf, size_t len) {
         {Reason::SLOW_LOOP, "slow-loop"},
         {Reason::GIMBAL_POWER_OFF, "gimbal-power-off"},
         {Reason::GIMBAL_POWER_SETTLING, "gimbal-power-settling"},
+        {Reason::SENSOR_STALE, "sensor-stale"},
     };
     if (len == 0) return;
     buf[0] = '\0';
