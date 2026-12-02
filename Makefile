@@ -190,6 +190,10 @@ $(TARGET_DUMP): $(TARGET_ELF)
 # Ensure git_scraper finishes before compiling any object files
 $(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS): | git_scraper
 
+# Rebuild every object when the Makefile changes, since compiler flags and
+# defines (e.g. QNETHERNET_DEFINES) live here and aren't tracked by the .d files
+$(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS): Makefile
+
 
 $(BUILD_DIR)/%.c.o: %.c
 	@mkdir -p $(dir $@)
