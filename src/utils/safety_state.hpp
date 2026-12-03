@@ -4,6 +4,7 @@
 
 #include "utils/timing.hpp"
 
+<<<<<<< HEAD
 namespace {
 
 inline size_t strlcpy(char *dst, const char *src, size_t dsize) {
@@ -29,6 +30,8 @@ inline size_t strlcat(char *dst, const char *src, size_t dsize) {
 }
 
 } // namespace
+=======
+>>>>>>> e5b6eb45 (test(safety): split unit tests and align host headers with review)
 
 /// @brief How long to stay disarmed after gimbal power turns on, to let the motors boot.
 constexpr uint32_t GIMBAL_POWER_SETTLE_US = 3000000;
