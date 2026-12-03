@@ -4,34 +4,6 @@
 
 #include "utils/timing.hpp"
 
-<<<<<<< HEAD
-namespace {
-
-inline size_t strlcpy(char *dst, const char *src, size_t dsize) {
-    size_t l = std::strlen(src);
-    if (dsize > 0) {
-        size_t copylen = (l >= dsize) ? dsize - 1 : l;
-        std::memcpy(dst, src, copylen);
-        dst[copylen] = '\0';
-    }
-    return l;
-}
-
-inline size_t strlcat(char *dst, const char *src, size_t dsize) {
-    size_t dlen = std::strlen(dst);
-    if (dlen >= dsize) dlen = dsize;
-    size_t slen = std::strlen(src);
-    size_t rest = dsize - dlen;
-    if (rest == 0) return dlen + slen;
-    size_t copylen = (slen >= rest) ? rest - 1 : slen;
-    std::memcpy(dst + dlen, src, copylen);
-    dst[dlen + copylen] = '\0';
-    return dlen + slen;
-}
-
-} // namespace
-=======
->>>>>>> e5b6eb45 (test(safety): split unit tests and align host headers with review)
 
 /// @brief How long to stay disarmed after gimbal power turns on, to let the motors boot.
 constexpr uint32_t GIMBAL_POWER_SETTLE_US = 3000000;
