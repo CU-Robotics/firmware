@@ -73,10 +73,9 @@ void l3PTP::updateSockets() {
     }
 }
 
-void l3PTP::sendPTPMessage(const uint8_t *buf, int size, bool generalMessage) {
+bool l3PTP::sendPTPMessage(const uint8_t *buf, int size, bool generalMessage) {
     if (generalMessage) {
-        generalSocket->send(adr, generalPort, buf, size);
-    } else {
-        eventSocket->send(adr, eventPort, buf, size);
+        return generalSocket->send(adr, generalPort, buf, size);
     }
+    return eventSocket->send(adr, eventPort, buf, size);
 }

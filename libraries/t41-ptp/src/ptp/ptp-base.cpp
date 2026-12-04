@@ -37,6 +37,10 @@ static void offsetTimer(int64_t ns) {
 const int logging = 0;
 const int hwOffset = -200; // Hardware Offset
 
+// Longest wait for a Delay_Req TX timestamp. The frame normally goes out in
+// ~10 us, or ~0.5 ms behind a full TX ring at 100 Mbps.
+constexpr uint32_t DELAY_REQUEST_TIMEOUT_US = 1000;
+
 void printTime(const NanoTime t) {
     NanoTime x = t;
     const int ns = x % 1000;
@@ -575,14 +579,26 @@ void PTPBase::delayRequestMessage() {
 
     initPTPMessage(buf, size, type, delayRequestSequenceID, control);
     qindesign::network::EthernetIEEE1588.timestampNextFrame();
-    sendPTPMessage(buf, size, false);
+    const bool sent = sendPTPMessage(buf, size, false);
     delayRequestSequenceID++;
+    if (!sent) {
+        // No frame went out (e.g. link down), so no TX timestamp will arrive
+        return;
+    }
 
     struct timespec send_ts;
     if (logging >= 2) {
         Serial.print("Wait for T3 Delay send timestamp");
     }
+    const uint32_t waitStartUs = micros();
     while (!qindesign::network::EthernetIEEE1588.readAndClearTxTimestamp(send_ts)) {
+        if (micros() - waitStartUs > DELAY_REQUEST_TIMEOUT_US) {
+            // Give up on this exchange instead of blocking the caller forever
+            if (logging) {
+                Serial.println("PTP: Delay_Req TX timestamp timed out");
+            }
+            return;
+        }
         if (logging >= 2) {
             Serial.print(".");
         }

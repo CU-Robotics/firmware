@@ -17,7 +17,7 @@ public:
 private:
     void initSockets() override;
     void updateSockets() override;
-    void sendPTPMessage(const uint8_t *buf, int size, bool generalMessage) override;
+    bool sendPTPMessage(const uint8_t *buf, int size, bool generalMessage) override;
     
     qindesign::network::EthernetUDP *eventSocket;
     qindesign::network::EthernetUDP *generalSocket;

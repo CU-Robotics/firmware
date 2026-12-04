@@ -25,7 +25,8 @@ class PTPBase {
   protected:
     virtual void initSockets() = 0;
     virtual void updateSockets() = 0;
-    virtual void sendPTPMessage(const uint8_t *buf, int size, bool generalMessage) = 0;
+    /// @return True if the message was handed to the network stack
+    virtual bool sendPTPMessage(const uint8_t *buf, int size, bool generalMessage) = 0;
 
     void parsePTPMessage(const uint8_t *buf, int size, const timespec &recv_ts);
     bool master;
