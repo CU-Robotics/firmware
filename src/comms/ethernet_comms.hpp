@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include <QNEthernet.h>
+#include <t41-ptp.h>
 namespace qn = qindesign::network;
 
 #include "comms/ethernet_packet.hpp" // for EthernetPacket
@@ -115,6 +116,9 @@ class EthernetComms {
     /// @brief Cycle comms, this issues packet read and write calls
     // std::optional<EthernetPacket> sendReceive(EthernetPacket& outgoing_packet);
 
+    /// @brief Handle any periodic updates, including PTP updates.
+    void update();
+
   private:
     /// @brief Check to see if the connection is still alive. This acts on a timeout of the last packet received
     void check_connection();
@@ -189,6 +193,22 @@ class EthernetComms {
 
     /// @brief Timer for the regulation time
     Timer m_regulation_timer;
+
+    /// @brief PTP manager
+    l3PTP m_ptp{
+        false, // master
+        true,  // slave
+        false  // p2p
+    };
+
+    /// @brief Whether PTP manager is ready to poll
+    bool ptp_ready = false;
+
+    /// @brief Time at which PTP polls for updates in microseconds
+    const uint32_t m_ptp_update_period = 10000;
+
+    /// @brief Last time PTP manager polled in microseconds
+    uint32_t m_last_ptp_update_time = 0;
 };
 
 } // namespace Comms

@@ -47,6 +47,8 @@ int CommsLayer::init() {
 };
 
 int CommsLayer::run() {
+    m_ethernet.update();
+
     // read packets from the physical layers
     receive_packets();
 
