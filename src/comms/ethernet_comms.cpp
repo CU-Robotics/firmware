@@ -23,6 +23,9 @@ bool EthernetComms::init(uint32_t data_rate) {
 #endif
     }
 
+    // start timer
+    qn::EthernetIEEE1588.begin();
+
     // begin the UDP server
     uint8_t udp_status = m_udp_server.begin(m_teensy_port);
     // this failing is extremely bad. Either the Teensy is out of memory, or the hardware is broken
@@ -69,6 +72,10 @@ bool EthernetComms::init(uint32_t data_rate) {
     // ethernet is now setup and udp server is online
     SystemLog.info(Subsystem::COMMS, "EthernetComms: Ethernet online!\n");
 
+    // start PTP manager
+    m_ptp.begin();
+    m_last_ptp_update_time = micros();
+
     // set the initialized flag
     m_initialized = true;
 
@@ -85,6 +92,7 @@ bool EthernetComms::init(uint32_t data_rate) {
 
     return true;
 }
+
 bool EthernetComms::send_packet(EthernetPacket &packet, uint32_t packet_size) {
     if (packet_size < PACKET_HEADER_SIZE || packet_size > ETHERNET_PACKET_MAX_SIZE) {
 #if defined(COMMS_DEBUG)
@@ -183,6 +191,23 @@ void EthernetComms::check_connection() {
     }
 
     return;
+}
+
+void EthernetComms::update() {
+    if (!m_initialized)
+        return;
+
+    const uint32_t now = micros();
+
+    if (now - m_last_ptp_update_time < m_ptp_update_period)
+        return;
+    m_last_ptp_update_time = now;
+
+    // only try updating if the physical link is up
+    if (!is_link_up())
+        return;
+
+    m_ptp.update();
 }
 
 } // namespace Comms
