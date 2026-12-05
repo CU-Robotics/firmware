@@ -180,8 +180,6 @@ bool EthernetComms::is_link_up() const {
 
 void EthernetComms::check_connection() {
 	// if no packet has been received yet, or the last packet was received too long ago, the connection is down
-	// (without the first check, the first 500ms after boot count as "connected" since m_last_recv_time starts at 0,
-	// which then prints a spurious "Connection lost!" before Hive's first packet arrives)
 	if (m_packets_received == 0 || micros() - m_last_recv_time > m_connection_timeout) {
 		// this check ensures this is only printed once
 		if (m_connected) SystemLog.warn(Subsystem::COMMS,"EthernetComms: Connection lost!\n");
