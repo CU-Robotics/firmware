@@ -40,8 +40,17 @@ void BuffEncoder::isr_stop_transfer(EventResponderRef spi_event) {
 	
 }
 void BuffEncoder::read() {
+    if (parse_reading()) {
+        m_reads_since_valid = 0;
+    } else if (m_reads_since_valid < SENSOR_STALE_READS && ++m_reads_since_valid == SENSOR_STALE_READS) {
+        SystemLog.error(Subsystem::SENSORS, "Pin: %u, buff encoder %u stopped giving valid readings\n",
+            config_data.spi_cs, static_cast<uint32_t>(config_data.encoder_name));
+    }
+}
+
+bool BuffEncoder::parse_reading() {
 	if (shared_dma_flag != nullptr && *shared_dma_flag == true) {
-        return; 
+        return false;
     }
     // Serial.printf("Pin: %u, Sending Buff Encoder read command\n", config_data.spi_cs);
 
@@ -60,21 +69,31 @@ void BuffEncoder::read() {
         }
     }
     
+    // An all-zero response (dead or unplugged encoder holding MISO low) passes the
+    // CRC check, because CRC-8 with a zero seed over zero bytes is zero. Reject it
+    // so a missing encoder can never look like a valid angle of 0. A real reading
+    // of exactly raw angle 0 with clean status is also dropped; the previous angle
+    // is kept and the next read (1 ms later) recovers.
+    if ((rx_buffer[2] | rx_buffer[3] | rx_buffer[4] | rx_buffer[5]) == 0) {
+        SystemLog.error(Subsystem::SENSORS,"Pin: %u, MT6835 all-zero response\n", config_data.spi_cs);
+        return false;
+    }
+
     uint8_t status = rx_buffer[4] & 0x07;
     uint8_t crc_received = rx_buffer[5];
     uint8_t crc_computed  = mt6835_crc8(&rx_buffer[2], 3);
 
     if (crc_received != crc_computed) {
         SystemLog.error(Subsystem::SENSORS,"Pin: %u, MT6835 CRC mismatch\n", config_data.spi_cs);
-        return;
+        return false;
     }
     if (status & MT6835_STATUS_UNDERVOLT) { 
         SystemLog.error(Subsystem::SENSORS,"Pin: %u, MT6835 undervoltage detected\n", config_data.spi_cs); 
-        return;
+        return false;
     }
     if (status & MT6835_STATUS_WEAKFIELD) { 
         SystemLog.error(Subsystem::SENSORS,"Pin: %u, MT6835 weak field detected\n", config_data.spi_cs); 
-        return; 
+        return false;
     }
 
     // convert received angle into radians
@@ -89,6 +108,7 @@ void BuffEncoder::read() {
     comms_data.m_angle = m_angle;
 
     // read_zero_pos();
+    return true;
 }
 
 void BuffEncoder::write_zero_pos(uint16_t zero_pos_raw) {
