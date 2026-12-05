@@ -22,7 +22,7 @@ namespace safety {
     /// @brief Severity of a safety message and the corresponding firmware response.
     /// @note Release firmware treats every severity as Warning.
     enum class errorSeverity : std::uint8_t {
-        Privileged, ///< Terminate the program won't be overwritten in release mode.
+        Privileged, ///< Causes a Teensy reset regardless of mode.
         Warning,    ///< Print a warning message and continue.
         Error,      ///< Invoke the safety callback, print an error, and halt normal execution.
         Critical    ///< Invoke the safety callback, print a critical error, and halt normal execution.
@@ -92,8 +92,11 @@ namespace safety {
         }
         const bool should_halt = errortype != errorSeverity::Warning;
 
-        if (should_halt && !call_safety_function()) {
-            SystemLog.error(Subsystem::GENERAL, "Safety procedure triggered but no safety function registered!");
+        if (should_halt) {
+            SystemLog.is_live_view_active = false;
+            if (!call_safety_function()) {
+                SystemLog.error(Subsystem::GENERAL, "Safety procedure triggered but no safety function registered!");
+            }
         }
 
         char msg_buf[512];

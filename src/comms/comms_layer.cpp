@@ -89,7 +89,7 @@ void CommsLayer::queue_data(const CommsData* data) {
         (void)m_ethernet_payload.add(data);
         break;
     default:
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "Invalid PhysicalMedium");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Privileged, "Invalid PhysicalMedium");
         break;
     }
 };
