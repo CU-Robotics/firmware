@@ -179,8 +179,8 @@ bool EthernetComms::is_link_up() const {
 }
 
 void EthernetComms::check_connection() {
-	// if the last packet was received too long ago, timeout the connection
-	if (micros() - m_last_recv_time > m_connection_timeout) {
+	// if no packet has been received yet, or the last packet was received too long ago, the connection is down
+	if (m_packets_received == 0 || micros() - m_last_recv_time > m_connection_timeout) {
 		// this check ensures this is only printed once
 		if (m_connected) SystemLog.warn(Subsystem::COMMS,"EthernetComms: Connection lost!\n");
 		// mark the connection as disconnected
