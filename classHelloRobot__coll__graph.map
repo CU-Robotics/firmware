@@ -1,0 +1,12 @@
+<map id="HelloRobot" name="HelloRobot">
+<area shape="rect" id="node1" title="Coordinates all hardware, networking, and control systems." alt="" coords="613,181,700,208"/>
+<area shape="rect" id="node2" href="$classControllerManager.html" title="Manage all controllers." alt="" coords="324,8,451,35"/>
+<area shape="rect" id="node3" href="$classEstimatorManager.html" title="Manage all estimators for robot state." alt="" coords="324,59,451,85"/>
+<area shape="rect" id="node4" href="$classWatchdog.html" title="This watchdog timer restarts the CPU if the trigger variable has not been sensed after the timout tim..." alt="" coords="347,109,427,136"/>
+<area shape="rect" id="node5" href="$classSensorManager.html" title="Class to manage sensors on the robot." alt="" coords="18,171,131,197"/>
+<area shape="rect" id="node7" href="$classRobotCLI.html" title="Command line interface for real&#45;time monitoring and debugging over serial." alt="" coords="349,239,426,265"/>
+<area shape="rect" id="node6" href="$classCANManager.html" title="The overall manager for the CAN busses and motors." alt="" coords="337,399,437,425"/>
+<area shape="rect" id="node8" href="$classRobotStateArray.html" title="Manage all of the configured states." alt="" coords="16,248,133,275"/>
+<area shape="rect" id="node9" href="$classTransmitterManager.html" title="Manage the configured transmitter." alt="" coords="5,317,144,344"/>
+<area shape="rect" id="node10" href="$structTimer.html" title="Timer class. Operates based on micros() and provides a simple interface for timing operations." alt="" coords="360,453,415,480"/>
+</map>

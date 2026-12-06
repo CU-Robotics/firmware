@@ -1,0 +1,27 @@
+var searchData=
+[
+  ['radardecision_1724',['RadarDecision',['../structRadarDecision.html',1,'']]],
+  ['radarprogress_1725',['RadarProgress',['../structRadarProgress.html',1,'']]],
+  ['raw_1726',['Raw',['../structState_1_1Raw.html',1,'State']]],
+  ['reason_1727',['Reason',['../structReason.html',1,'']]],
+  ['refdata_1728',['RefData',['../structRefData.html',1,'']]],
+  ['refdrawing_1729',['RefDrawing',['../classRefDrawing.html',1,'']]],
+  ['refereewarning_1730',['RefereeWarning',['../structRefereeWarning.html',1,'']]],
+  ['referencestate_1731',['ReferenceState',['../structReferenceState.html',1,'']]],
+  ['refinternaldata_1732',['RefInternalData',['../structRefSystem_1_1RefInternalData.html',1,'RefSystem']]],
+  ['refsystem_1733',['RefSystem',['../classRefSystem.html',1,'']]],
+  ['revencoder_1734',['RevEncoder',['../structCfg_1_1RevEncoder.html',1,'Cfg::RevEncoder'],['../classRevEncoder.html',1,'RevEncoder']]],
+  ['revsensordata_1735',['RevSensorData',['../structRevSensorData.html',1,'']]],
+  ['rfidstatus_1736',['RFIDStatus',['../structRFIDStatus.html',1,'']]],
+  ['robotbuff_1737',['RobotBuff',['../structRobotBuff.html',1,'']]],
+  ['robotcli_1738',['RobotCLI',['../classRobotCLI.html',1,'']]],
+  ['robotconfig_1739',['RobotConfig',['../structCfg_1_1RobotConfig.html',1,'Cfg']]],
+  ['robothealthdata_1740',['RobotHealthData',['../structRobotHealthData.html',1,'']]],
+  ['robotinteraction_1741',['RobotInteraction',['../structRobotInteraction.html',1,'']]],
+  ['robotperformance_1742',['RobotPerformance',['../structRobotPerformance.html',1,'']]],
+  ['robotperformancedata_1743',['RobotPerformanceData',['../structRobotPerformanceData.html',1,'']]],
+  ['robotposition_1744',['RobotPosition',['../structRobotPosition.html',1,'']]],
+  ['robotpowerheat_1745',['RobotPowerHeat',['../structRobotPowerHeat.html',1,'']]],
+  ['robotpowerheatdata_1746',['RobotPowerHeatData',['../structRobotPowerHeatData.html',1,'']]],
+  ['robotstatearray_1747',['RobotStateArray',['../classRobotStateArray.html',1,'']]]
+];
