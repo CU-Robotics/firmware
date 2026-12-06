@@ -6,15 +6,13 @@
 #include <Arduino.h>
 #include <avr/interrupt.h>
 
-/// @brief define to enable FPS logging in the timer interrupt callback (debugging)
-
 /// @brief class to manage triggering synchronized exposures for dual USB cameras
 class StereoCamTrigger : public Sensor {
   private:
     /// @brief Configuration for stereo cam trigger
     const Cfg::StereoCamTrigger &config;
 
-    /// @brief data to be sent to comms
+    /// @brief data to be sent to comms. Written by the timer ISR; copy it with interrupts disabled.
     StereoCamTriggerData comms_data;
     /// @brief local estimated state map for interrupt safe data transfer
     static RobotStateArray *estimated_state_map_interrupt_safe;
@@ -31,11 +29,23 @@ class StereoCamTrigger : public Sensor {
     /// @brief timestamp of the last time an exposure was triggered (last time signal was set to HIGH)
     volatile uint32_t latest_exposure_timestamp = 0;
 
-    /// @brief the number of frames that have been triggered since the last counter reset.
+    /// @brief the number of frames that have been triggered since the last counter reset. Only the timer ISR changes
+    /// it while the timer is running.
     volatile int counter = -1;
 
-    /// @brief callback to pass to timer to update latest exposure timestamp
+    /// @brief set by read() to ask the timer ISR to send the counter reset pulse in place of its next frame trigger
+    volatile bool counter_sync_requested = false;
+
+    /// @brief callback to pass to timer to trigger an exposure (or a pending counter reset) and record the state
     void track_exposures();
+
+    /// @brief drive two pins HIGH for the configured pulse width, then LOW
+    /// @param pin_a the first pin to pulse
+    /// @param pin_b the second pin to pulse
+    void pulse(uint32_t pin_a, uint32_t pin_b) const;
+
+    /// @brief pulse line 2 on both cameras to reset their frame counters and reset ours to match
+    void sync_counters();
 
   public:
     /// @brief constructor for StereoCamTrigger
@@ -49,7 +59,7 @@ class StereoCamTrigger : public Sensor {
     /// @param safe_map Interrupt-safe estimated state map owned by HelloRobot.
     void provide_isr_map(RobotStateArray &safe_map) override;
 
-    /// @brief Handles pending counter sync requests
+    /// @brief Hands pending counter sync requests from Hive to the timer ISR
     void read() override;
 
     /// @brief Send exposure timestamp and estimated state at exposure to comms
