@@ -160,7 +160,7 @@ void RobotCLI::parse_serial_stream() {
                 Serial.print("\r\nRobot> ");
             }
         } 
-        else if (cli_index < 63) {
+        else if (cli_index < CLI_BUFFER_SIZE - 1) {
 			cli_buffer[cli_index++] = c;
             cli_buffer[cli_index] = '\0'; // keep it null-terminated
             

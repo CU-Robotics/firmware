@@ -35,6 +35,7 @@ public:
 	static constexpr uint8_t MAX_LIVE_VIEWS = 4;
 	/// @brief size of CLI Buffer
     static constexpr size_t CLI_BUFFER_SIZE = 64;
+    static_assert(CLI_BUFFER_SIZE <= 256, "cli_index is a uint8_t");
     /// @brief Links CLI commands to active robot states and managers and binds the system log buffer.
     /// @param tx Reference to transmitter manager
     /// @param sensors Reference to sensor manager
