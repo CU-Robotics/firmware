@@ -10,9 +10,9 @@
 #include "utils/profiler.hpp"
 #include "comms/comms_layer.hpp"
 /* Adding new commands is simple.
-   add command to command dictionary block below
-   If it is live add to live mode enum and switch statement above
-   as well as to view_dict lookup table in cmd_live function
+   Add the command to the commands dictionary in RobotCLI::parse_serial_stream (robot_cli.cpp).
+   If it is a live view, also add it to the LiveMode enum below, to the switch
+   in RobotCLI::render_live_view, and to the view_dict lookup table in RobotCLI::cmd_live.
  */
 #ifdef PROFILER
 extern Profiler prof; 
