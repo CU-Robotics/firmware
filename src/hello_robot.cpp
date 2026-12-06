@@ -37,8 +37,11 @@ void HelloRobot::init() {
     ref.init();
     transmitter_manager.init(config.transmitter);
 
+    // must exist before sensors are initialized: the stereo cam trigger ISR reads it
+    estimated_state_array_interrupt_safe = std::make_unique<RobotStateArray>(config.states);
+
     // initialize sensors
-	sensor_manager.init(config, &estimated_state_array_interrupt_safe);
+	sensor_manager.init(config, *estimated_state_array_interrupt_safe);
 	// Begin cycle of reading sensor data
 	sensor_manager.request_read();
 
@@ -49,7 +52,6 @@ void HelloRobot::init() {
     controller_manager.init(config.controllers, can, config.states);
 
     estimated_state_array.emplace(config.states);
-    estimated_state_array_interrupt_safe = std::make_unique<RobotStateArray>(config.states);
     reference_array.emplace(config.states);
     target_state_array.emplace(config.states);      // Temp ungoverned state
     hive_state_array_offset.emplace(config.states); // Hive offset state
