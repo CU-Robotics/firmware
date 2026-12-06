@@ -845,13 +845,14 @@ bool ET16S::is_fast_mode_active() {
 
 uint16_t ET16S::pre_flight_check() {
     if (!is_connected()) {
+        pre_flight_was_safety = true;
         return pre_flight_flags;
     }
     const bool switch_in_safety = get_safety_switch() == SwitchPos::FORWARD;
     if (switch_in_safety) {
 		pre_flight_flags = Reason::NONE;
     }
-    else if (pre_flight_was_safety || pre_flight_flags != Reason::NONE) {
+    else if (pre_flight_was_safety) {
         pre_flight_flags = Reason::NONE;
 		if (get_wheel() != 0) {
             pre_flight_flags |= Reason::WHEEL_NOT_ZERO;
