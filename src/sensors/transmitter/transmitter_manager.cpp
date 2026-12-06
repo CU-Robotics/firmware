@@ -93,3 +93,15 @@ bool TransmitterManager::is_fast_mode_active() {
         return false;
     }
 }
+
+uint16_t TransmitterManager::pre_flight_check() {
+    if (transmitter) {
+        return transmitter->pre_flight_check();
+    }
+
+    safety::safety_procedure(
+        "TransmitterManager::pre_flight_check called before transmitter was initialized",
+        safety::errorSeverity::Critical);
+
+    return Reason::NOT_CONFIGURED;
+}
