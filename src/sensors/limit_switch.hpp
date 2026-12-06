@@ -1,17 +1,17 @@
 #pragma once
 
-#include "sensors/sensor.hpp"
 #include "comms/data/limit_switch_data.hpp"
+#include "sensors/sensor.hpp"
 // tie C pin to 3.3v
-// NO pin is the pin to read, it is set up as input pulldown 
+// NO pin is the pin to read, it is set up as input pulldown
 // NC should be untied
 
 /// @brief Class to manage a limit switch
 class LimitSwitch : public Sensor {
-public:
+  public:
     /// @brief Constructor for the LimitSwitch class
     /// @param config The configuration data for the limit switch
-    LimitSwitch(const Cfg::LimitSwitch& config) : Sensor(), config(config), comms_data(config.switch_name) {}
+    LimitSwitch(const Cfg::LimitSwitch &config) : Sensor(), config(config), comms_data(config.switch_name) {}
 
     /// @brief initialize sensor
     void init() override;
@@ -22,12 +22,12 @@ public:
     /// @brief Get whether the limit switch is currently pressed
     /// @return true if the limit switch is pressed, false otherwise
     inline bool get_is_pressed() const { return is_pressed; }
-	/// @brief Prints a formatted dashboard of the live Limit Switch state
+    /// @brief Prints a formatted dashboard of the live Limit Switch state
     void print_live_data() override;
-    
-private:
+
+  private:
     /// @brief Configuration data for the limit switch
-    const Cfg::LimitSwitch& config;
+    const Cfg::LimitSwitch &config;
     /// @brief Data to be sent to comms
     LimitSwitchData comms_data;
 

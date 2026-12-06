@@ -2,13 +2,13 @@
 
 /// @brief Filter out short term fluctuations in signals
 class LowpassFilter {
-private:
+  private:
     /// @brief gain
     float K = 0.4; // default gain
     /// @brief returned output
     float output = 0.0;
 
-public:
+  public:
     /// @brief make new lowpass filter
     /// @param K gain
     LowpassFilter(float K) { this->K = K; }

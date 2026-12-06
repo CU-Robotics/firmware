@@ -1,11 +1,11 @@
 #pragma once
 
-#include <stdint.h>     // for uint8_t, uint32_t
 #include "comms/data/comms_data.hpp" // for CommsData, TypeLabel, to_string
+#include <stdint.h>                  // for uint8_t, uint32_t
 
 namespace Cfg {
 /// @brief Different motors a robot can have
-enum class MotorName : uint32_t{
+enum class MotorName : uint32_t {
     UnsetMotorName,
     Chassis1,
     Chassis2,
@@ -44,7 +44,8 @@ enum class MotorType : uint32_t {
     GIM6010,
     GIM8108,
 };
-/// @brief The `Motor` struct represents the configuration for a motor, including its controller type, physical bus and id, motor type, and motor name.
+/// @brief The `Motor` struct represents the configuration for a motor, including its controller type, physical bus and
+/// id, motor type, and motor name.
 struct Motor : Comms::CommsData {
     /// @brief The motor controller that this motor uses.
     MotorControllerType motor_controller_type = MotorControllerType::UnsetMotorControllerType;
@@ -57,5 +58,5 @@ struct Motor : Comms::CommsData {
     /// @brief The name of this motor.
     MotorName motor_name = MotorName::UnsetMotorName;
 };
-    
-}
+
+} // namespace Cfg

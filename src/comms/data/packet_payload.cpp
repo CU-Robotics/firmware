@@ -1,18 +1,19 @@
 #include "packet_payload.hpp"
+#include "comms/comms_layer.hpp"
 #include "utils/safety.hpp"
 #include "utils/system_log.hpp"
-#include "comms/comms_layer.hpp"
 
 #include <cstring>
 #include <limits>
 
 namespace Comms {
 
-PacketPayload::PacketPayload(uint8_t* high_priority_buffer, uint8_t* medium_priority_buffer, uint16_t max_data_size)
-    : max_data_size(max_data_size), high_priority_buf(high_priority_buffer), medium_priority_buf(medium_priority_buffer) {
-}
+PacketPayload::PacketPayload(uint8_t *high_priority_buffer, uint8_t *medium_priority_buffer, uint16_t max_data_size)
+    : max_data_size(max_data_size), high_priority_buf(high_priority_buffer),
+      medium_priority_buf(medium_priority_buffer) {}
 
-uint16_t PacketPayload::pack_staged_buffer(uint8_t* source, uint16_t& used, uint16_t& count, uint8_t* destination, uint16_t destination_capacity) {
+uint16_t PacketPayload::pack_staged_buffer(uint8_t *source, uint16_t &used, uint16_t &count, uint8_t *destination,
+                                           uint16_t destination_capacity) {
     uint16_t emitted_bytes = 0;
     uint16_t emitted_count = 0;
 
@@ -21,7 +22,8 @@ uint16_t PacketPayload::pack_staged_buffer(uint8_t* source, uint16_t& used, uint
         if (staged_bytes_remaining < sizeof(CommsData)) {
             used = 0;
             count = 0;
-            safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::construct_data: Staged record header is truncated");
+            safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                               "PacketPayload::construct_data: Staged record header is truncated");
             return 0;
         }
 
@@ -31,7 +33,10 @@ uint16_t PacketPayload::pack_staged_buffer(uint8_t* source, uint16_t& used, uint
             const uint16_t invalid_size = header.size;
             used = 0;
             count = 0;
-            safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::construct_data: Invalid staged record size %u with %u bytes remaining and %u byte capacity", invalid_size, staged_bytes_remaining, max_data_size);
+            safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                               "PacketPayload::construct_data: Invalid staged record size %u with %u "
+                                               "bytes remaining and %u byte capacity",
+                                               invalid_size, staged_bytes_remaining, max_data_size);
             return 0;
         }
 
@@ -46,7 +51,8 @@ uint16_t PacketPayload::pack_staged_buffer(uint8_t* source, uint16_t& used, uint
     if (emitted_count > count) {
         used = 0;
         count = 0;
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::construct_data: Staged record count is corrupt");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "PacketPayload::construct_data: Staged record count is corrupt");
         return 0;
     }
 
@@ -64,14 +70,17 @@ uint16_t PacketPayload::pack_staged_buffer(uint8_t* source, uint16_t& used, uint
     return emitted_bytes;
 }
 
-uint16_t PacketPayload::construct_data(uint8_t* destination) {
+uint16_t PacketPayload::construct_data(uint8_t *destination) {
     if (destination == nullptr) {
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::construct_data: Destination is null");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "PacketPayload::construct_data: Destination is null");
         return 0;
     }
 
-    uint16_t written = pack_staged_buffer(high_priority_buf, high_priority_used, high_priority_count, destination, max_data_size);
-    written += pack_staged_buffer(medium_priority_buf, medium_priority_used, medium_priority_count, destination + written, max_data_size - written);
+    uint16_t written =
+        pack_staged_buffer(high_priority_buf, high_priority_used, high_priority_count, destination, max_data_size);
+    written += pack_staged_buffer(medium_priority_buf, medium_priority_used, medium_priority_count,
+                                  destination + written, max_data_size - written);
 
     const uint16_t remaining = max_data_size - written;
     if (remaining >= sizeof(CommsData)) {
@@ -82,13 +91,16 @@ uint16_t PacketPayload::construct_data(uint8_t* destination) {
     return written;
 }
 
-void PacketPayload::deconstruct_data(uint8_t* data, uint16_t size) {
+void PacketPayload::deconstruct_data(uint8_t *data, uint16_t size) {
     if (data == nullptr) {
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::deconstruct_data: Data is null");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "PacketPayload::deconstruct_data: Data is null");
         return;
     }
     if (size > max_data_size) {
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::deconstruct_data: Data size %u exceeds max data size %u", size, max_data_size);
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "PacketPayload::deconstruct_data: Data size %u exceeds max data size %u",
+                                           size, max_data_size);
         return;
     }
 
@@ -100,7 +112,7 @@ void PacketPayload::deconstruct_data(uint8_t* data, uint16_t size) {
             break;
         }
 
-        CommsData* header = reinterpret_cast<CommsData*>(data + offset);
+        CommsData *header = reinterpret_cast<CommsData *>(data + offset);
 
         if (header->type_label == TypeLabel::NONE) {
             break;
@@ -118,18 +130,20 @@ void PacketPayload::deconstruct_data(uint8_t* data, uint16_t size) {
     }
 }
 
-bool PacketPayload::add(const CommsData* data) {
+bool PacketPayload::add(const CommsData *data) {
     if (data == nullptr) {
         safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::add: Data is null");
         return false;
     }
     if (data->size < sizeof(CommsData) || data->size > max_data_size) {
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::add: Invalid record size %u for %u byte capacity", data->size, max_data_size);
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "PacketPayload::add: Invalid record size %u for %u byte capacity",
+                                           data->size, max_data_size);
         return false;
     }
 
-    uint8_t* destination = nullptr;
-    uint16_t* used = nullptr;
+    uint8_t *destination = nullptr;
+    uint16_t *used = nullptr;
     switch (data->priority) {
     case Priority::High:
         if (data->size <= max_data_size - high_priority_used) {
@@ -145,7 +159,8 @@ bool PacketPayload::add(const CommsData* data) {
         }
         break;
     default:
-        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning, "PacketPayload::add: Invalid priority");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "PacketPayload::add: Invalid priority");
         return false;
     }
 
@@ -166,7 +181,6 @@ bool PacketPayload::add(const CommsData* data) {
     return true;
 }
 
-
 void PacketPayload::clear_queues() {
     high_priority_used = 0;
     high_priority_count = 0;
@@ -174,28 +188,19 @@ void PacketPayload::clear_queues() {
     medium_priority_count = 0;
 }
 
-uint16_t PacketPayload::get_high_priority_queue_size() const {
-    return high_priority_count;
-}
+uint16_t PacketPayload::get_high_priority_queue_size() const { return high_priority_count; }
 
-uint16_t PacketPayload::get_medium_priority_queue_size() const {
-    return medium_priority_count;
-}
+uint16_t PacketPayload::get_medium_priority_queue_size() const { return medium_priority_count; }
 
-uint32_t PacketPayload::get_dropped_record_count() const {
-    return dropped_record_count;
-}
+uint32_t PacketPayload::get_dropped_record_count() const { return dropped_record_count; }
 
-uint16_t PacketPayload::get_max_size() const {
-    return max_data_size;
-}
+uint16_t PacketPayload::get_max_size() const { return max_data_size; }
 
+void PacketPayload::place_incoming_data_in_mega_struct(CommsData *data) {
+    HiveData &hive_data = comms_layer.get_hive_data();
 
-void PacketPayload::place_incoming_data_in_mega_struct(CommsData* data) {
-    HiveData& hive_data = comms_layer.get_hive_data();
-    
     // Serial.printf("Placing incoming in mega struct: %s\n", to_string(data->type_label).c_str());
     hive_data.set_data(data);
 }
 
-}   // namespace Comms
+} // namespace Comms

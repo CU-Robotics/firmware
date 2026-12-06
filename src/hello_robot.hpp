@@ -2,18 +2,18 @@
 #include <Arduino.h>
 #include <optional>
 
-#include "sensors/can/can_manager.hpp"
 #include "comms/comms_layer.hpp"
 #include "controls/reference_governor.hpp"
 #include "controls/state.hpp"
 #include "git_info.h"
+#include "sensors/can/can_manager.hpp"
 
+#include "comms/config_data/state.hpp"
 #include "controls/robot_state_array.hpp"
+#include "sensors/buff_encoder.hpp"
+#include "utils/boot_splash.hpp"
 #include "utils/safety.hpp"
 #include "utils/safety_state.hpp"
-#include "sensors/buff_encoder.hpp"
-#include "comms/config_data/state.hpp"
-#include "utils/boot_splash.hpp"
 
 #include "sensors/d200.hpp"
 #include "sensors/transmitter/transmitter_manager.hpp"
@@ -26,10 +26,10 @@
 #include "sensors/StereoCamTrigger.hpp"
 
 #include "sensors/sensor_manager.hpp"
-#include <TeensyDebug.h>
 #include "utils/profiler.hpp"
-#include "utils/system_log.hpp"
 #include "utils/robot_cli.hpp"
+#include "utils/system_log.hpp"
+#include <TeensyDebug.h>
 #include <wiring.h>
 
 #include "comms/data/hive_data.hpp"
@@ -53,7 +53,7 @@ constexpr int MAX_CONSECUTIVE_SLOW_LOOPS = 11;
 constexpr float FEED_ROUND_UP_FRACTION = 0.2f;
 
 #ifdef PROFILER
-extern Profiler prof; 
+extern Profiler prof;
 #endif
 
 /// @brief Coordinates all hardware, networking, and control systems.
@@ -77,10 +77,10 @@ class HelloRobot {
 
     /// @brief Calculates controls and feed-forward outputs for all physical actuators.
     ControllerManager controller_manager;
-    
+
     /// @brief Manages the command line interface
     RobotCLI cli;
-    
+
     /// @brief Hardware watchdog that resets the Teensy if the loop hangs.
     Watchdog watchdog;
 
@@ -126,7 +126,7 @@ class HelloRobot {
     /// @brief Whether the active robot config contains the lower feeder state.
     bool has_lower_feeder = false;
     /// @brief Used for tracking if we spin when in fast mode
-	bool fast_mode_engaged = false;
+    bool fast_mode_engaged = false;
     // ==========================================
     // STATE ARRAYS
     // ==========================================
@@ -136,7 +136,7 @@ class HelloRobot {
 
     /// @brief Array containing the current estimated state of the robot.
     std::optional<RobotStateArray> estimated_state_array;
-    
+
     /// @brief Interrupt safe estimated state array
     std::unique_ptr<RobotStateArray> estimated_state_array_interrupt_safe;
 
@@ -148,43 +148,44 @@ class HelloRobot {
 
     /// @brief Hive offset state
     std::optional<RobotStateArray> hive_state_array_offset;
-    
-	// ==========================================
+
+    // ==========================================
     // Major Loop functions
     // ==========================================
-	/// @brief check to see if there is a crash report, and if so, print it repeatedly
-	void crash_report();
-	
-	/// @brief Reads data from CAN, RefSystem, Transmitter, and Sensors.
+    /// @brief check to see if there is a crash report, and if so, print it repeatedly
+    void crash_report();
+
+    /// @brief Reads data from CAN, RefSystem, Transmitter, and Sensors.
     void read_telemetry();
-	
-	/// @brief Processes manual inputs, hive modes, and state overrides.
-	void process_behaviors();
-	
-	/// @brief Steps estimators, governors, and controllers to generate motor targets.
+
+    /// @brief Processes manual inputs, hive modes, and state overrides.
+    void process_behaviors();
+
+    /// @brief Steps estimators, governors, and controllers to generate motor targets.
     void update_controls();
 
     /// @brief Handles all comms data transfers
     void update_comms();
-	
-	/// @brief Checks loop timing/safety constraints and writes to the CAN bus.
+
+    /// @brief Checks loop timing/safety constraints and writes to the CAN bus.
     void check_safety();
-    
+
     /// @brief Measures loop time and resets the Teensy after too many consecutive slow loops.
     /// @param loop_dt Set to the measured loop time in seconds
     /// @return true if this loop was slow
     /// @note Reporting is left to check_safety so logging can't delay disarming the motors.
-    bool check_slow_loop(float& loop_dt);
+    bool check_slow_loop(float &loop_dt);
 
     /// @brief Holds the feeders at their current position so they don't jump when re-armed.
     void hold_feeder_position();
-	
-	/// @brief LED hearbeat, feeds the watchdog, and ensures consistent loop time.
-	void loop_timing();
+
+    /// @brief LED hearbeat, feeds the watchdog, and ensures consistent loop time.
+    void loop_timing();
 
     /// @brief aligns chassis heading to the nearest 45-degree diagonal
     void apply_fast_mode();
-public:
+
+  public:
     /**
      * @brief Bootstraps the robot's architecture.
      * * Downloads the active configuration from the Hive data layer and uses it
