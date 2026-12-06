@@ -57,6 +57,8 @@ private:
     const RobotStateArray* target_state_array = nullptr;
     /// @brief Pointer to loop counter
     const uint32_t* loopc = nullptr;
+    /// @brief Set by init(); process() does nothing until then
+    bool initialized = false;
     
     /// @brief array of current live views
     LiveMode active_views[MAX_LIVE_VIEWS];

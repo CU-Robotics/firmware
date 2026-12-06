@@ -23,9 +23,11 @@ void RobotCLI::init(
     loopc = &loop_counter;
 
     SystemLog.bind_cli_buffer(cli_buffer);
+    initialized = true;
 }
 
 void RobotCLI::process() {
+    if (!initialized) return;
     if (num_active_views > 0) {
         render_live_view();
     } else {
@@ -67,7 +69,7 @@ void RobotCLI::render_live_view() {
 
 			case LiveMode::HEARTBEAT:
 				Serial.printf("=== LIVE HEARTBEAT  ===\033[K\n");
-				if (loopc)Serial.println(*loopc);
+				Serial.println(*loopc);
 				break;
 
 			case LiveMode::COMMS:
