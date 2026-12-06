@@ -1,9 +1,9 @@
 #pragma once
 
-#include <cstdint>
-#include <stdint.h>     // for uint8_t, uint32_t
-#include "comms/data/comms_data.hpp" // for CommsData, TypeLabel, to_string
 #include "comms/config_data/hardware_serial_port.hpp" // for HardwareSerialPort
+#include "comms/data/comms_data.hpp"                  // for CommsData, TypeLabel, to_string
+#include <cstdint>
+#include <stdint.h> // for uint8_t, uint32_t
 
 namespace Cfg {
 /// @brief Different communication protocols that can be used by sensors on the robot.
@@ -49,7 +49,8 @@ struct BuffEncoder : Comms::CommsData {
 struct RevEncoder : Comms::CommsData {
     /// @brief Digital pin for the encoder signal
     uint32_t digital_pin = 0;
-    /// @brief Whether this encoder is relative (angle 0 is the angle upon first read) or absolute (angle 0 is a fixed angle that does not change based on when the encoder is powered on)
+    /// @brief Whether this encoder is relative (angle 0 is the angle upon first read) or absolute (angle 0 is a fixed
+    /// angle that does not change based on when the encoder is powered on)
     bool is_relative = false;
     /// @brief Name of this encoder
     SensorName encoder_name = SensorName::UnsetSensorName;
@@ -83,14 +84,14 @@ struct LsmImu : Comms::CommsData {
 };
 
 /// @brief Acceleration range values for ICM IMU.
-enum class ICMImuAccelRange : uint32_t { 
+enum class ICMImuAccelRange : uint32_t {
     A_4G,
     A_8G,
     A_16G,
     A_30G,
 };
 /// @brief Gyroscope range values for ICM IMU.
-enum class ICMImuGyroRange : uint32_t { 
+enum class ICMImuGyroRange : uint32_t {
     DPS500,
     DPS1000,
     DPS2000,
@@ -98,8 +99,9 @@ enum class ICMImuGyroRange : uint32_t {
 };
 /// @brief ICM IMU configuration struct.
 struct IcmImu : Comms::CommsData {
-    /// @brief The communication protocol that the ICM IMU is configured to use. 
-    // This is necessary because the ICM IMU can be configured to use either SPI or I2C. Any other value will trigger a safety procedure.
+    /// @brief The communication protocol that the ICM IMU is configured to use.
+    // This is necessary because the ICM IMU can be configured to use either SPI or I2C. Any other value will trigger a
+    // safety procedure.
     CommunicationProtocol communication_protocol = CommunicationProtocol::UnsetCommunicationProtocol;
 
     /// SPI pins only used if the communication protocol is set to SPI.
@@ -125,11 +127,14 @@ struct IcmImu : Comms::CommsData {
 struct D200Lidar : Comms::CommsData {
     /// @brief The hardware serial port that this lidar is connected to
     HardwareSerialPort hardware_serial_port = HardwareSerialPort::UnsetHardwareSerialPort;
-    /// @brief The x offset of the lidar from the center of the robot in meters. This is used for localization and should be measured accurately.
+    /// @brief The x offset of the lidar from the center of the robot in meters. This is used for localization and
+    /// should be measured accurately.
     float x_offset = 0.0f;
-    /// @brief The y offset of the lidar from the center of the robot in meters. This is used for localization and should be measured accurately.
+    /// @brief The y offset of the lidar from the center of the robot in meters. This is used for localization and
+    /// should be measured accurately.
     float y_offset = 0.0f;
-    /// @brief The yaw offset of the lidar from the center of the robot in radians. This is used for localization and should be measured accurately.
+    /// @brief The yaw offset of the lidar from the center of the robot in radians. This is used for localization and
+    /// should be measured accurately.
     float yaw_offset = 0.0f;
     /// @brief The start angle of the valid lidar points in radians
     float valid_region_start = 0.0f;
@@ -153,24 +158,26 @@ struct LimitSwitch : Comms::CommsData {
     SensorName switch_name = SensorName::UnsetSensorName;
 };
 /// @brief Stereo camera trigger configuration struct.
-struct StereoCamTrigger : Comms::CommsData{
+struct StereoCamTrigger : Comms::CommsData {
     /// @brief The digital pin connected to the frame trigger input on the first stereo camera.
     uint32_t digital_trigger_pin_1 = 0;
     /// @brief The digital pin connected to the frame trigger input on the second stereo camera.
     uint32_t digital_trigger_pin_2 = 0;
-    /// @brief The digital pin connected to line1 on the first stereo camera. 
+    /// @brief The digital pin connected to line1 on the first stereo camera.
     uint32_t camera_1_line_1_pin = 0;
-    /// @brief The digital pin connected to line2 on the first stereo camera. 
+    /// @brief The digital pin connected to line2 on the first stereo camera.
     uint32_t camera_1_line_2_pin = 0;
     /// @brief The digital pin connected to line1 on the second stereo camera.
     uint32_t camera_2_line_1_pin = 0;
     /// @brief The digital pin connected to line2 on the second stereo camera.
     uint32_t camera_2_line_2_pin = 0;
-    /// @brief The frames per second that the cameras should be triggered at. This is used to calculate the frequency of the interrupt timers for the camera trigger.
+    /// @brief The frames per second that the cameras should be triggered at. This is used to calculate the frequency of
+    /// the interrupt timers for the camera trigger.
     uint32_t fps = 0;
-    /// @brief The width of the trigger pulse, in microseconds. This is used to define the square wave that triggers the camera frame exposures.
+    /// @brief The width of the trigger pulse, in microseconds. This is used to define the square wave that triggers the
+    /// camera frame exposures.
     uint32_t trigger_pulse_width = 0;
     /// @brief Name of this sensor
     SensorName camera_trigger_name = SensorName::UnsetSensorName;
 };
-}
+} // namespace Cfg

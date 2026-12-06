@@ -2,14 +2,15 @@
 #include <limits>
 
 #include "estimator.hpp"
+#include "sensors/RefSystem.hpp"
+#include "utils/system_log.hpp"
 #include "utils/vector_math.hpp"
 #include "utils/wrapping.hpp"
-#include "utils/system_log.hpp"
-#include "sensors/RefSystem.hpp"
 
 // Estimator shared checking implementation
-void Estimator::check_state_limits(const char* estimator_name, const char* state_name, const State& state, ErrorMonitor& monitor) {
-    const Cfg::State& config = state.config();
+void Estimator::check_state_limits(const char *estimator_name, const char *state_name, const State &state,
+                                   ErrorMonitor &monitor) {
+    const Cfg::State &config = state.config();
     // Check position, velocity, acceleration against reference limits
     bool violated = false;
     float violation_amount = 0.0f;
@@ -57,7 +58,8 @@ void Estimator::check_state_limits(const char* estimator_name, const char* state
             monitor.exceed_start_us = micros();
         }
         const uint32_t elapsed_us = static_cast<uint32_t>(micros() - monitor.exceed_start_us);
-        // If state violation exceeds the configured threshold for too long, trigger the error handler. Setting max_error_exceed_time_us to 0 means immediate escalation.
+        // If state violation exceeds the configured threshold for too long, trigger the error handler. Setting
+        // max_error_exceed_time_us to 0 means immediate escalation.
         if (elapsed_us >= config.max_error_exceed_time_us) {
             handleEstimatorError(estimator_name, state_name, state, violation_amount);
         }
@@ -67,57 +69,67 @@ void Estimator::check_state_limits(const char* estimator_name, const char* state
     }
 }
 
-void Estimator::handleEstimatorError(const char* estimator_name, const char* state_name, const State& state, float violation_amount) {
-    const Cfg::State& config = state.config();
-    safety::safety_procedure(
-        "%s: %s estimate exceeded reference limits by %f (STATE: pos: %f, vel: %f, acc: %f; LIMITS: pos:[%f,%f] vel:[%f,%f] acc:[%f,%f])",
-        safety::errorSeverity::Critical,
-        estimator_name,
-        state_name,
-        violation_amount,
-        state.get_position(),
-        state.get_velocity(),
-        state.get_acceleration(),
-        config.reference_limits.position.min,
-        config.reference_limits.position.max,
-        config.reference_limits.velocity.min,
-        config.reference_limits.velocity.max,
-        config.reference_limits.acceleration.min,
-        config.reference_limits.acceleration.max
-    );
+void Estimator::handleEstimatorError(const char *estimator_name, const char *state_name, const State &state,
+                                     float violation_amount) {
+    const Cfg::State &config = state.config();
+    safety::safety_procedure("%s: %s estimate exceeded reference limits by %f (STATE: pos: %f, vel: %f, acc: %f; "
+                             "LIMITS: pos:[%f,%f] vel:[%f,%f] acc:[%f,%f])",
+                             safety::errorSeverity::Critical, estimator_name, state_name, violation_amount,
+                             state.get_position(), state.get_velocity(), state.get_acceleration(),
+                             config.reference_limits.position.min, config.reference_limits.position.max,
+                             config.reference_limits.velocity.min, config.reference_limits.velocity.max,
+                             config.reference_limits.acceleration.min, config.reference_limits.acceleration.max);
 }
 
-void GimbalAndChassisEstimator::validate(const RobotStateArray& updated_state_array) {
-    check_state_limits("GimbalAndChassisEstimator", "Chassis X", updated_state_array[chassis_x_state], chassis_x_monitor);
-    check_state_limits("GimbalAndChassisEstimator", "Chassis Y", updated_state_array[chassis_y_state], chassis_y_monitor);
-    check_state_limits("GimbalAndChassisEstimator", "Chassis Heading", updated_state_array[chassis_heading_state], chassis_heading_monitor);
+void GimbalAndChassisEstimator::validate(const RobotStateArray &updated_state_array) {
+    check_state_limits("GimbalAndChassisEstimator", "Chassis X", updated_state_array[chassis_x_state],
+                       chassis_x_monitor);
+    check_state_limits("GimbalAndChassisEstimator", "Chassis Y", updated_state_array[chassis_y_state],
+                       chassis_y_monitor);
+    check_state_limits("GimbalAndChassisEstimator", "Chassis Heading", updated_state_array[chassis_heading_state],
+                       chassis_heading_monitor);
     check_state_limits("GimbalAndChassisEstimator", "Yaw", updated_state_array[yaw_state], yaw_monitor);
     check_state_limits("GimbalAndChassisEstimator", "Pitch", updated_state_array[pitch_state], pitch_monitor);
 }
 
-GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator& estimator_config, SensorManager& sensor_manager, CANManager& can, std::vector<Cfg::StateName> available_states) : 
-    buff_enc_yaw(sensor_manager.get_source_by_name<EncoderSource>(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawBuffEncoder))), 
-    buff_enc_pitch(sensor_manager.get_source_by_name<EncoderSource>(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder))),
-    icm_imu(sensor_manager.get_source_by_name<GyroSource>(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawIcmImu))),
-    chassis_x_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisX, estimator_config, available_states)),
-    chassis_y_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisY, estimator_config, available_states)),
-    chassis_heading_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisHeading, estimator_config, available_states)),
-    yaw_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalYaw, estimator_config, available_states)),
-    pitch_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalPitch, estimator_config, available_states)) {
+GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estimator_config,
+                                                     SensorManager &sensor_manager, CANManager &can,
+                                                     std::vector<Cfg::StateName> available_states)
+    : buff_enc_yaw(sensor_manager.get_source_by_name<EncoderSource>(
+          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawBuffEncoder))),
+      buff_enc_pitch(sensor_manager.get_source_by_name<EncoderSource>(
+          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder))),
+      icm_imu(sensor_manager.get_source_by_name<GyroSource>(
+          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawIcmImu))),
+      chassis_x_state(
+          get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisX, estimator_config, available_states)),
+      chassis_y_state(
+          get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisY, estimator_config, available_states)),
+      chassis_heading_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisHeading,
+                                                          estimator_config, available_states)),
+      yaw_state(
+          get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalYaw, estimator_config, available_states)),
+      pitch_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalPitch, estimator_config,
+                                                available_states)) {
 
-    printf("State names: chassis x: %lu, chassis y: %lu, chassis heading: %lu, yaw: %lu, pitch: %lu\n", 
-        static_cast<uint32_t>(chassis_x_state), static_cast<uint32_t>(chassis_y_state), static_cast<uint32_t>(chassis_heading_state), 
-        static_cast<uint32_t>(yaw_state), static_cast<uint32_t>(pitch_state));
-    
+    printf("State names: chassis x: %lu, chassis y: %lu, chassis heading: %lu, yaw: %lu, pitch: %lu\n",
+           static_cast<uint32_t>(chassis_x_state), static_cast<uint32_t>(chassis_y_state),
+           static_cast<uint32_t>(chassis_heading_state), static_cast<uint32_t>(yaw_state),
+           static_cast<uint32_t>(pitch_state));
+
     Serial.println("Initializing Gimbal and Chassis Estimator");
-    chassis_1 = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisFrontRight));
-    chassis_2 = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisBackRight));
-    chassis_3 = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisBackLeft));
-    chassis_4 = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisFrontLeft));
+    chassis_1 = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisFrontRight));
+    chassis_2 = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisBackRight));
+    chassis_3 = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisBackLeft));
+    chassis_4 = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ChassisFrontLeft));
     Serial.println("Gimbal and Chassis Estimator initialized!");
     yaw_encoder_offset = estimator_config.sensor_info.yaw_encoder_offset;
     pitch_encoder_offset = estimator_config.sensor_info.pitch_encoder_offset;
-    
+
     pitch_encoder_direction = estimator_config.sensor_info.pitch_encoder_direction;
     yaw_encoder_direction = estimator_config.sensor_info.yaw_encoder_direction;
 
@@ -148,7 +160,8 @@ GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator& estim
     roll_axis_spherical[0] = 1;  // rho (1 for a spherical)
 }
 
-void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array, const RobotStateArray& previous_state_array, int override) {
+void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array,
+                                            const RobotStateArray &previous_state_array, int override) {
     float pitch_enc_angle = (buff_enc_pitch->get_angle() * pitch_encoder_direction) - pitch_encoder_offset;
     while (pitch_enc_angle >= PI)
         pitch_enc_angle -= 2 * PI;
@@ -175,7 +188,8 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     }
 
     if (has_pitch_imu) {
-        yaw_axis_spherical[2] = acos(imu_yaw_axis_vector[2] / Utils::magnitude(imu_yaw_axis_vector, 3)) - pitch_diff; // phi
+        yaw_axis_spherical[2] =
+            acos(imu_yaw_axis_vector[2] / Utils::magnitude(imu_yaw_axis_vector, 3)) - pitch_diff; // phi
     } else {
         yaw_axis_spherical[2] = acos(imu_yaw_axis_vector[2] / Utils::magnitude(imu_yaw_axis_vector, 3)); // phi
     }
@@ -198,7 +212,8 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     // pitch_axis_unitvector[0] = pitch_axis_spherical[0]*cos(pitch_axis_spherical[1])*sin(pitch_axis_spherical[2]);
     // pitch_axis_unitvector[1] = pitch_axis_spherical[0]*sin(pitch_axis_spherical[1])*sin(pitch_axis_spherical[2]);
     // pitch_axis_unitvector[2] = pitch_axis_spherical[0]*cos(pitch_axis_spherical[2]);
-    float mag = sqrt(pow(imu_pitch_axis_vector[0], 2) + pow(imu_pitch_axis_vector[1], 2) + pow(imu_pitch_axis_vector[2], 2));
+    float mag =
+        sqrt(pow(imu_pitch_axis_vector[0], 2) + pow(imu_pitch_axis_vector[1], 2) + pow(imu_pitch_axis_vector[2], 2));
     pitch_axis_unitvector[0] = imu_pitch_axis_vector[0] / mag;
     pitch_axis_unitvector[1] = imu_pitch_axis_vector[1] / mag;
     pitch_axis_unitvector[2] = imu_pitch_axis_vector[2] / mag;
@@ -215,11 +230,12 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     // rotateVector3D(roll_axis_unitvector, yaw_axis_unitvector, global_roll_angle, yaw_axis_global);
     // rotateVector3D(roll_axis_unitvector, pitch_axis_unitvector, global_roll_angle, pitch_axis_global);
 
-    // rotateVector3D(pitch_axis_unitvector, yaw_axis_unitvector, (global_pitch_angle - pitch_enc_angle), yaw_axis_global);
-    // rotateVector3D(pitch_axis_unitvector, roll_axis_unitvector, (global_pitch_angle - pitch_enc_angle), roll_axis_global);
+    // rotateVector3D(pitch_axis_unitvector, yaw_axis_unitvector, (global_pitch_angle - pitch_enc_angle),
+    // yaw_axis_global); rotateVector3D(pitch_axis_unitvector, roll_axis_unitvector, (global_pitch_angle -
+    // pitch_enc_angle), roll_axis_global);
 
     // gets the velocity data from the imu and uses the gravity vector to calculate the yaw velocity
-    float raw_omega_vector[3] = { icm_imu->get_gyro_X(), icm_imu->get_gyro_Y(), icm_imu->get_gyro_Z() };
+    float raw_omega_vector[3] = {icm_imu->get_gyro_X(), icm_imu->get_gyro_Y(), icm_imu->get_gyro_Z()};
 
     // *Note: X is pitch Y is Roll Z is Yaw, when level
     // positive pitch angle is up, positive roll angle is right(robot pov), positive yaw is left(robot pov)
@@ -241,12 +257,12 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     current_pitch_velocity = Utils::vectorProduct(pitch_axis_unitvector, raw_omega_vector, 3) / imu_vel_offset;
     current_yaw_velocity = Utils::vectorProduct(yaw_axis_unitvector, raw_omega_vector, 3) / imu_vel_offset;
     current_roll_velocity = -Utils::vectorProduct(roll_axis_unitvector, raw_omega_vector, 3) / imu_vel_offset;
-    
+
     // calculate the pitch yaw and roll velocities (Global Reference)
     global_pitch_velocity = Utils::vectorProduct(pitch_axis_global, raw_omega_vector, 3);
     global_yaw_velocity = Utils::vectorProduct(yaw_axis_global, raw_omega_vector, 3);
     global_roll_velocity = Utils::vectorProduct(roll_axis_global, raw_omega_vector, 3);
-    
+
     // position integration
     dt = time.delta();
     if (dt > .1) {
@@ -271,12 +287,13 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
         prev_global_chassis_angle = chassis_angle;
         count1++;
     }
-    
+
     if (override == 1) {
         float overridden_yaw = previous_state_array[yaw_state].get_position();
         float error = Utils::wrap(overridden_yaw - yaw_angle, -PI, PI);
         yaw_angle += error * 0.01;
-        SystemLog.info(Subsystem::ESTIMATOR,"Overriding gimbal yaw estimate to %f. Currently %f\n", overridden_yaw, yaw_angle);
+        SystemLog.info(Subsystem::ESTIMATOR, "Overriding gimbal yaw estimate to %f. Currently %f\n", overridden_yaw,
+                       yaw_angle);
     }
 
     while (yaw_angle >= PI)
@@ -292,7 +309,7 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     // output[2][0] = chassis_angle;
     // output[2][1] = 0;
     // output[2][2] = 0;
-    
+
     updated_state_array[yaw_state].set_position_no_bound(yaw_angle);
     updated_state_array[yaw_state].set_velocity_no_bound(current_yaw_velocity);
     updated_state_array[yaw_state].set_acceleration_no_bound(roll_angle);
@@ -301,16 +318,13 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     updated_state_array[pitch_state].set_acceleration_no_bound(0);
     updated_state_array[chassis_heading_state].set_position_no_bound(chassis_angle);
 
-    
-
     // 3 odom wheel estimation
     // for (int i = 0; i < 3; i++) {
     //     curr_rev_raw[i] = rev_enc[i]->get_angle_radians();
 
     //     if ((curr_rev_raw[i] - prev_rev_raw[i]) > PI) rev_diff[i] = ((curr_rev_raw[i] - prev_rev_raw[i]) - (2 * PI));
-    //     else if ((curr_rev_raw[i] - prev_rev_raw[i]) < -PI) rev_diff[i] = ((curr_rev_raw[i] - prev_rev_raw[i]) + (2 * PI));
-    //     else rev_diff[i] = (curr_rev_raw[i] - prev_rev_raw[i]);
-    //     prev_rev_raw[i] = curr_rev_raw[i];
+    //     else if ((curr_rev_raw[i] - prev_rev_raw[i]) < -PI) rev_diff[i] = ((curr_rev_raw[i] - prev_rev_raw[i]) + (2 *
+    //     PI)); else rev_diff[i] = (curr_rev_raw[i] - prev_rev_raw[i]); prev_rev_raw[i] = curr_rev_raw[i];
     //     odom_pos_diff[i] = rev_diff[i] * odom_wheel_radius;
     //     total_odom_pos[i] = odom_pos_diff[i] + total_odom_pos[i];
     // }
@@ -319,10 +333,13 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
         global_chassis_angle -= 2 * PI;
     while (global_chassis_angle <= -PI)
         global_chassis_angle += 2 * PI;
-    // global_chassis_angle = -(total_odom_pos[0] + total_odom_pos[2])/(2*odom_axis_offset_x)+initial_global_chassis_angle;  
+    // global_chassis_angle = -(total_odom_pos[0] +
+    // total_odom_pos[2])/(2*odom_axis_offset_x)+initial_global_chassis_angle;
     float d_chassis_heading = (global_chassis_angle - prev_global_chassis_angle);
-    if (d_chassis_heading > PI) d_chassis_heading -= 2 * PI;
-    else if (d_chassis_heading < -PI) d_chassis_heading += 2 * PI;
+    if (d_chassis_heading > PI)
+        d_chassis_heading -= 2 * PI;
+    else if (d_chassis_heading < -PI)
+        d_chassis_heading += 2 * PI;
     if (override == 1) {
         d_chassis_heading = 0;
     }
@@ -338,17 +355,21 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     float right = chassis_2->get_state().speed;
     float back = chassis_3->get_state().speed;
     float left = chassis_4->get_state().speed;
-    
+
     // m/s of chassis to motor rad/s
     float x_scale = chassis_x_to_motor_rad;
     float y_scale = chassis_y_to_motor_rad;
     // chassis rad/s to motor rad/s
     float psi_scale = chassis_rad_to_motor_rad;
     // define coeff matracies for each system we want to solve
-    float coeff_matrix1[3][4] = { {0,y_scale,psi_scale,front},{x_scale,0,psi_scale,right},{0,-y_scale,psi_scale,back} };
-    float coeff_matrix2[3][4] = { {0,y_scale,psi_scale,front},{x_scale,0,psi_scale,right},{-x_scale,0,psi_scale,left} };
-    float coeff_matrix3[3][4] = { {0,y_scale,psi_scale,front},{-x_scale,0,psi_scale,left},{0,-y_scale,psi_scale,back} };
-    float coeff_matrix4[3][4] = { {x_scale,0,psi_scale,right},{-x_scale,0,psi_scale,left},{0,-y_scale,psi_scale,back} };
+    float coeff_matrix1[3][4] = {
+        {0, y_scale, psi_scale, front}, {x_scale, 0, psi_scale, right}, {0, -y_scale, psi_scale, back}};
+    float coeff_matrix2[3][4] = {
+        {0, y_scale, psi_scale, front}, {x_scale, 0, psi_scale, right}, {-x_scale, 0, psi_scale, left}};
+    float coeff_matrix3[3][4] = {
+        {0, y_scale, psi_scale, front}, {-x_scale, 0, psi_scale, left}, {0, -y_scale, psi_scale, back}};
+    float coeff_matrix4[3][4] = {
+        {x_scale, 0, psi_scale, right}, {-x_scale, 0, psi_scale, left}, {0, -y_scale, psi_scale, back}};
 
     // 4 solution sets of x, y, psi
     float vel_solutions[4][3];
@@ -359,15 +380,16 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
 
     float vel_estimate[3];
 
-    vel_estimate[0] = (cos(yaw_enc_angle - yaw_angle) * vel_solutions[0][0] + sin(yaw_enc_angle - yaw_angle) * vel_solutions[0][1]);
-    vel_estimate[1] = (-sin(yaw_enc_angle - yaw_angle) * vel_solutions[0][0] + cos(yaw_enc_angle - yaw_angle) * vel_solutions[0][1]);
+    vel_estimate[0] =
+        (cos(yaw_enc_angle - yaw_angle) * vel_solutions[0][0] + sin(yaw_enc_angle - yaw_angle) * vel_solutions[0][1]);
+    vel_estimate[1] =
+        (-sin(yaw_enc_angle - yaw_angle) * vel_solutions[0][0] + cos(yaw_enc_angle - yaw_angle) * vel_solutions[0][1]);
     vel_estimate[2] = vel_solutions[0][2];
 
     // integrate to find pos
     pos_estimate[0] += vel_estimate[0] * dt;
     pos_estimate[1] += vel_estimate[1] * dt;
     pos_estimate[2] += vel_estimate[2] * dt;
-
 
     updated_state_array[chassis_x_state].set_position_no_bound(pos_estimate[0]);
     // output[0][1] = (pos_estimate[0] - previous_pos[0]) / dt;
@@ -382,16 +404,19 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray& updated_state_array
     updated_state_array[chassis_heading_state].set_velocity_no_bound(d_chassis_heading / dt);
     updated_state_array[chassis_heading_state].set_acceleration_no_bound(0);
 
-
     previous_pos[0] = pos_estimate[0];
     previous_pos[1] = pos_estimate[1];
 }
 
-FlywheelEstimator::FlywheelEstimator(const Cfg::Estimator& estimator_config, SensorManager& sensor_manager, CANManager& can, std::vector<Cfg::StateName> available_states) : 
-ball_exit_velocity(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ShooterBallVelocity, estimator_config, available_states)) {
+FlywheelEstimator::FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
+                                     CANManager &can, std::vector<Cfg::StateName> available_states)
+    : ball_exit_velocity(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ShooterBallVelocity,
+                                                       estimator_config, available_states)) {
 
-    flywheel_motor_left = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FlywheelLeft));
-    flywheel_motor_right = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FlywheelRight));
+    flywheel_motor_left = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FlywheelLeft));
+    flywheel_motor_right = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FlywheelRight));
 
     flywheel_radius = estimator_config.sensor_info.flywheel_radius;
 
@@ -399,69 +424,85 @@ ball_exit_velocity(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::
     ref_estimate_weight = 1 - motor_estimate_weight;
 }
 
-void FlywheelEstimator::step_states(RobotStateArray& updated_state_array, const RobotStateArray& previous_state_array, int override) {
-    float angular_velocity_l = -flywheel_motor_left->get_state().speed; //motor speed is in rad/s and negative because of orientation
-    float angular_velocity_r = flywheel_motor_right->get_state().speed; //motor speed is in rad/s
+void FlywheelEstimator::step_states(RobotStateArray &updated_state_array, const RobotStateArray &previous_state_array,
+                                    int override) {
+    float angular_velocity_l =
+        -flywheel_motor_left->get_state().speed; // motor speed is in rad/s and negative because of orientation
+    float angular_velocity_r = flywheel_motor_right->get_state().speed; // motor speed is in rad/s
     float angular_velocity_avg = (angular_velocity_l + angular_velocity_r) / 2;
-    linear_velocity = angular_velocity_avg * flywheel_radius; //m/s
+    linear_velocity = angular_velocity_avg * flywheel_radius; // m/s
 
     // ball speed measured by the speed monitor module
     projectile_speed_ref = ref.ref_data.launching_status.initial_speed;
 
-    //weighted average
-    updated_state_array[ball_exit_velocity].set_velocity_no_bound((projectile_speed_ref * ref_estimate_weight) + (linear_velocity * motor_estimate_weight));
+    // weighted average
+    updated_state_array[ball_exit_velocity].set_velocity_no_bound((projectile_speed_ref * ref_estimate_weight) +
+                                                                  (linear_velocity * motor_estimate_weight));
 }
 
-void FlywheelEstimator::validate(const RobotStateArray& updated_state_array) {
-    check_state_limits("FlywheelEstimator", "Flywheel Velocity", updated_state_array[ball_exit_velocity], flywheel_monitor);
+void FlywheelEstimator::validate(const RobotStateArray &updated_state_array) {
+    check_state_limits("FlywheelEstimator", "Flywheel Velocity", updated_state_array[ball_exit_velocity],
+                       flywheel_monitor);
 }
 
-FeederEstimator::FeederEstimator(const Cfg::Estimator& estimator_config, SensorManager& sensor_manager, CANManager& can, std::vector<Cfg::StateName> available_states) :
-    feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::FeederBallPosition, estimator_config, available_states)),
-    feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::FeederBuffEncoder))) {
+FeederEstimator::FeederEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+                                 std::vector<Cfg::StateName> available_states)
+    : feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::FeederBallPosition,
+                                                      estimator_config, available_states)),
+      feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(
+          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::FeederBuffEncoder))) {
     feeder_offset = estimator_config.sensor_info.feeder_encoder_offset;
     feeder_direction = estimator_config.sensor_info.feeder_direction;
     feeder_ratio = estimator_config.sensor_info.feeder_ratio;
 }
 
-void FeederEstimator::step_states(RobotStateArray& updated_state_array, const RobotStateArray& previous_state_array, int override) {
+void FeederEstimator::step_states(RobotStateArray &updated_state_array, const RobotStateArray &previous_state_array,
+                                  int override) {
     dt = time.delta();
     float feeder_angle = feeder_encoder->get_angle();
     float diff;
     if (count == 0) {
         dt = 0; // first dt loop generates huge time so check for that
-        diff = fmod((feeder_angle - feeder_offset), (float)(M_PI / feeder_ratio)) ;
+        diff = fmod((feeder_angle - feeder_offset), (float)(M_PI / feeder_ratio));
         count++;
     } else {
         diff = feeder_angle - prev_feeder_angle;
     }
-  
+
     prev_feeder_angle = feeder_angle;
-    if (diff > PI) diff -= 2 * PI;
-    else if (diff < -PI) diff += 2 * PI;
+    if (diff > PI)
+        diff -= 2 * PI;
+    else if (diff < -PI)
+        diff += 2 * PI;
 
-    float feeder_velocity = (dt > 0) ? (diff/(M_PI/feeder_ratio))/dt : 0;
-  
-    ball_count += diff/(M_PI/feeder_ratio);
-    updated_state_array[feeder_ball_state].set_position_no_bound(ball_count * feeder_direction); // ball count
+    float feeder_velocity = (dt > 0) ? (diff / (M_PI / feeder_ratio)) / dt : 0;
+
+    ball_count += diff / (M_PI / feeder_ratio);
+    updated_state_array[feeder_ball_state].set_position_no_bound(ball_count * feeder_direction);      // ball count
     updated_state_array[feeder_ball_state].set_velocity_no_bound(feeder_velocity * feeder_direction); // ball velocity
-    updated_state_array[feeder_ball_state].set_acceleration_no_bound(0); // this is not the acceleration just the encoder value for debugging
-
+    updated_state_array[feeder_ball_state].set_acceleration_no_bound(
+        0); // this is not the acceleration just the encoder value for debugging
 }
 
-void FeederEstimator::validate(const RobotStateArray& updated_state_array) {
+void FeederEstimator::validate(const RobotStateArray &updated_state_array) {
     check_state_limits("FeederEstimator", "Feeder", updated_state_array[feeder_ball_state], feeder_monitor);
 }
 
-void LowerFeederEstimator::validate(const RobotStateArray& updated_state_array) {
-    check_state_limits("LowerFeederEstimator", "Lower Feeder", updated_state_array[lower_feeder_ball_state], lower_feeder_monitor);
+void LowerFeederEstimator::validate(const RobotStateArray &updated_state_array) {
+    check_state_limits("LowerFeederEstimator", "Lower Feeder", updated_state_array[lower_feeder_ball_state],
+                       lower_feeder_monitor);
 }
 
-LowerFeederEstimator::LowerFeederEstimator(const Cfg::Estimator& estimator_config, SensorManager& sensor_manager, CANManager& can, std::vector<Cfg::StateName> available_states) :
-    feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::FeederBallPosition, estimator_config, available_states)),
-    lower_feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::LowerFeederBallPosition, estimator_config, available_states)),
-    feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::FeederBuffEncoder))),
-    lower_feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::LowerFeederBuffEncoder))) {
+LowerFeederEstimator::LowerFeederEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
+                                           CANManager &can, std::vector<Cfg::StateName> available_states)
+    : feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::FeederBallPosition,
+                                                      estimator_config, available_states)),
+      lower_feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::LowerFeederBallPosition,
+                                                            estimator_config, available_states)),
+      feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(
+          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::FeederBuffEncoder))),
+      lower_feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(
+          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::LowerFeederBuffEncoder))) {
     feeder_offset = estimator_config.sensor_info.feeder_encoder_offset;
     feeder_direction = estimator_config.sensor_info.feeder_direction;
     feeder_ratio = estimator_config.sensor_info.feeder_ratio;
@@ -470,12 +511,16 @@ LowerFeederEstimator::LowerFeederEstimator(const Cfg::Estimator& estimator_confi
     lower_feeder_direction = estimator_config.sensor_info.lower_feeder_direction;
     lower_feeder_ratio = estimator_config.sensor_info.lower_feeder_ratio;
 
-    upper_feeder_motor = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::Feeder));
-    near_feeder_motor = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FeederClose));
-    far_feeder_motor = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FeederFar));
+    upper_feeder_motor =
+        can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::Feeder));
+    near_feeder_motor = can.get_motor_by_name(
+        estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FeederClose));
+    far_feeder_motor =
+        can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FeederFar));
 }
 
-void LowerFeederEstimator::step_states(RobotStateArray& updated_state_array, const RobotStateArray& previous_state_array, int override) {
+void LowerFeederEstimator::step_states(RobotStateArray &updated_state_array,
+                                       const RobotStateArray &previous_state_array, int override) {
     dt = time.delta();
     float feeder_angle = feeder_encoder->get_angle();
     float lower_feeder_angle = lower_feeder_encoder->get_angle();
@@ -483,53 +528,68 @@ void LowerFeederEstimator::step_states(RobotStateArray& updated_state_array, con
     float lower_diff;
     if (count == 0) {
         dt = 0; // first dt loop generates huge time so check for that
-        diff = fmod((feeder_angle - feeder_offset), (float)(M_PI / feeder_ratio)) ;
-        lower_diff = fmod((lower_feeder_angle - lower_feeder_offset), (float)(M_PI / lower_feeder_ratio)) ;
+        diff = fmod((feeder_angle - feeder_offset), (float)(M_PI / feeder_ratio));
+        lower_diff = fmod((lower_feeder_angle - lower_feeder_offset), (float)(M_PI / lower_feeder_ratio));
     } else {
         diff = feeder_angle - prev_feeder_angle;
         lower_diff = lower_feeder_angle - prev_lower_feeder_angle;
     }
 
     // code to check if the encoder value is getting reset to near 0. Indicates a problem with the spi bus
-    if (fabs(diff) > 0.5 && fabs(diff) < 2*PI - 0.5 && count > 0) {
+    if (fabs(diff) > 0.5 && fabs(diff) < 2 * PI - 0.5 && count > 0) {
         num_encoder_resets++;
         reset_value = feeder_angle;
-        SystemLog.warn(Subsystem::ESTIMATOR,"Feeder angle diff is large: %d, feeder angle: %f, prev feeder angle: %f\n", num_encoder_resets, feeder_angle, prev_feeder_angle);
+        SystemLog.warn(Subsystem::ESTIMATOR,
+                       "Feeder angle diff is large: %d, feeder angle: %f, prev feeder angle: %f\n", num_encoder_resets,
+                       feeder_angle, prev_feeder_angle);
         diff = 0; // set diff to 0 to avoid large jumps in ball count
     }
-    if (fabs(lower_diff) > 0.5 && fabs(lower_diff) < 2*PI - 0.5 && count > 0) {
+    if (fabs(lower_diff) > 0.5 && fabs(lower_diff) < 2 * PI - 0.5 && count > 0) {
         num_encoder_resets++;
         reset_value = lower_feeder_angle;
-       SystemLog.warn(Subsystem::ESTIMATOR,"Lower feeder angle diff is large: %d, lower feeder angle: %f, prev lower feeder angle: %f\n", num_encoder_resets, lower_feeder_angle, prev_lower_feeder_angle);
+        SystemLog.warn(Subsystem::ESTIMATOR,
+                       "Lower feeder angle diff is large: %d, lower feeder angle: %f, prev lower feeder angle: %f\n",
+                       num_encoder_resets, lower_feeder_angle, prev_lower_feeder_angle);
         lower_diff = 0; // set lower_diff to 0 to avoid large jumps in ball count
     }
 
     prev_feeder_angle = feeder_angle;
     prev_lower_feeder_angle = lower_feeder_angle;
-    if (diff > PI) diff -= 2 * PI;
-    else if (diff < -PI) diff += 2 * PI;
-    if (lower_diff > PI) lower_diff -= 2 * PI;
-    else if (lower_diff < -PI) lower_diff += 2 * PI;
-    
+    if (diff > PI)
+        diff -= 2 * PI;
+    else if (diff < -PI)
+        diff += 2 * PI;
+    if (lower_diff > PI)
+        lower_diff -= 2 * PI;
+    else if (lower_diff < -PI)
+        lower_diff += 2 * PI;
+
     // velocity estimation with buff encoder
-    float feeder_velocity = (dt > 0) ? ((diff/(M_PI/feeder_ratio))/dt) * feeder_direction : 0;
-    float lower_feeder_velocity = (dt > 0) ? ((lower_diff/(M_PI/lower_feeder_ratio))/dt) * lower_feeder_direction : 0;
-  
-    ball_count += (diff/(M_PI/feeder_ratio)) * feeder_direction;
-    lower_ball_count += (lower_diff/(M_PI/lower_feeder_ratio)) * lower_feeder_direction;
+    float feeder_velocity = (dt > 0) ? ((diff / (M_PI / feeder_ratio)) / dt) * feeder_direction : 0;
+    float lower_feeder_velocity =
+        (dt > 0) ? ((lower_diff / (M_PI / lower_feeder_ratio)) / dt) * lower_feeder_direction : 0;
+
+    ball_count += (diff / (M_PI / feeder_ratio)) * feeder_direction;
+    lower_ball_count += (lower_diff / (M_PI / lower_feeder_ratio)) * lower_feeder_direction;
 
     if (count == 0) {
-        SystemLog.info(Subsystem::ESTIMATOR,"Initial feeder ball count: %f, lower feeder ball count: %f\n", ball_count, lower_ball_count);
-        while (ball_count - lower_ball_count > 0.5) lower_ball_count += 1.0;
-        while (lower_ball_count - ball_count > 0.5) ball_count += 1.0;
-		SystemLog.info(Subsystem::ESTIMATOR,"Adjusted feeder ball count: %f, lower feeder ball count: %f\n", ball_count, lower_ball_count);
+        SystemLog.info(Subsystem::ESTIMATOR, "Initial feeder ball count: %f, lower feeder ball count: %f\n", ball_count,
+                       lower_ball_count);
+        while (ball_count - lower_ball_count > 0.5)
+            lower_ball_count += 1.0;
+        while (lower_ball_count - ball_count > 0.5)
+            ball_count += 1.0;
+        SystemLog.info(Subsystem::ESTIMATOR, "Adjusted feeder ball count: %f, lower feeder ball count: %f\n",
+                       ball_count, lower_ball_count);
         count++;
     }
 
-    updated_state_array[feeder_ball_state].set_position_no_bound(ball_count); // ball count
+    updated_state_array[feeder_ball_state].set_position_no_bound(ball_count);      // ball count
     updated_state_array[feeder_ball_state].set_velocity_no_bound(feeder_velocity); // ball velocity
-    updated_state_array[feeder_ball_state].set_acceleration_no_bound(0); // this is not the acceleration just the encoder value for debugging
-    updated_state_array[lower_feeder_ball_state].set_position_no_bound(lower_ball_count); // ball count
+    updated_state_array[feeder_ball_state].set_acceleration_no_bound(
+        0); // this is not the acceleration just the encoder value for debugging
+    updated_state_array[lower_feeder_ball_state].set_position_no_bound(lower_ball_count);      // ball count
     updated_state_array[lower_feeder_ball_state].set_velocity_no_bound(lower_feeder_velocity); // ball velocity
-    updated_state_array[lower_feeder_ball_state].set_acceleration_no_bound(0); // this is not the acceleration just the encoder value for debugging
+    updated_state_array[lower_feeder_ball_state].set_acceleration_no_bound(
+        0); // this is not the acceleration just the encoder value for debugging
 }

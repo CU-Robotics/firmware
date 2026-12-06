@@ -40,7 +40,8 @@ void HiveData::set_data(CommsData *data) {
     case TypeLabel::ConfigStart: {
         Cfg::ConfigStart *config_start = static_cast<Cfg::ConfigStart *>(data);
         if (config.is_configured()) {
-            Serial.printf("Recieved config start packet with %d sections; rebooting teensy to reconfigure.\n", config.config_start.num_config_sections);
+            Serial.printf("Recieved config start packet with %d sections; rebooting teensy to reconfigure.\n",
+                          config.config_start.num_config_sections);
             delay(100);
             reset_teensy();
         }
@@ -101,7 +102,8 @@ void HiveData::set_data(CommsData *data) {
         Cfg::StereoCamTrigger *stereo_camera_trigger = static_cast<Cfg::StereoCamTrigger *>(data);
         config.stereo_cam_triggers.push_back(*stereo_camera_trigger);
         config.num_sections_received++;
-        Serial.printf("Stereo camera trigger %u received\n", static_cast<uint32_t>(stereo_camera_trigger->camera_trigger_name));
+        Serial.printf("Stereo camera trigger %u received\n",
+                      static_cast<uint32_t>(stereo_camera_trigger->camera_trigger_name));
         break;
     }
     case TypeLabel::TransmitterConfig: {
@@ -114,7 +116,8 @@ void HiveData::set_data(CommsData *data) {
     case TypeLabel::StereoCameraSignalCounterSync: {
         StereoCameraSignalCounterSync *counter_sync_request = static_cast<StereoCameraSignalCounterSync *>(data);
         stereo_control.counter_sync_pending = true;
-        Serial.printf("Stereo camera counter sync request for %u received\n", static_cast<uint32_t>(counter_sync_request->camera_trigger_name));
+        Serial.printf("Stereo camera counter sync request for %u received\n",
+                      static_cast<uint32_t>(counter_sync_request->camera_trigger_name));
         break;
     }
     case TypeLabel::TestLatencyData: {
@@ -123,7 +126,8 @@ void HiveData::set_data(CommsData *data) {
         break;
     }
     default:
-        safety::safety_procedure("HiveData::set_data: Invalid type label given to place in mega struct: %u\n", safety::errorSeverity::Warning, static_cast<uint32_t>(data->type_label));
+        safety::safety_procedure("HiveData::set_data: Invalid type label given to place in mega struct: %u\n",
+                                 safety::errorSeverity::Warning, static_cast<uint32_t>(data->type_label));
     }
 }
 
