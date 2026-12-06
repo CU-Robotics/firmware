@@ -20,7 +20,7 @@ struct Reason {
         FLYWHEEL_ON = 1 << 6,
         FEEDER_ON = 1 << 7,
         FAST_MODE = 1 << 8,
-        SENSOR_STALE = 1 << 9,          ///< A sensor an estimator uses has stopped giving valid readings
+        SENSOR_STALE = 1 << 9, ///< A sensor an estimator uses has stopped giving valid readings
     };
 };
 
@@ -28,7 +28,6 @@ struct Reason {
 /// @note This is distinct from safety.hpp, which handles fatal safety procedures that halt the robot.
 class SafetyState {
   public:
-
     /// @brief Buffer size that fits every reason name from reasons_to_string
     static constexpr size_t REASON_STR_LEN = 128;
 
@@ -40,7 +39,8 @@ class SafetyState {
     /// @param gimbal_power_active Whether the ref system reports gimbal power is on
     /// @param sensors_stale Whether a sensor an estimator uses has no recent valid reading
     /// @return The new Reason bitmask, Reason::NONE if the motors may be armed
-    uint16_t evaluate(uint16_t pre_flight_flags, bool transmitter_safety_engaged, bool is_configured, bool is_slow_loop, bool gimbal_power_active, bool sensors_stale);
+    uint16_t evaluate(uint16_t pre_flight_flags, bool transmitter_safety_engaged, bool is_configured, bool is_slow_loop,
+                      bool gimbal_power_active, bool sensors_stale);
 
     /// @brief Get the reason bitmask from the most recent evaluate call
     /// @return A Reason bitmask, Reason::NONE if the motors are armed
@@ -58,7 +58,7 @@ class SafetyState {
     /// @param reasons Reason bitmask
     /// @param buf Output buffer, always null-terminated
     /// @param len Size of buf, REASON_STR_LEN fits every reason
-    static void reasons_to_string(uint16_t reasons, char* buf, size_t len);
+    static void reasons_to_string(uint16_t reasons, char *buf, size_t len);
 
   private:
     /// @brief The Reason bitmask from the most recent evaluate call

@@ -1,31 +1,31 @@
 #include "ICM20649.hpp"
+#include "comms/data/sendable.hpp"
 #include "utils/safety.hpp"
 #include "utils/system_log.hpp"
-#include "comms/data/sendable.hpp"
 #include <Adafruit_ICM20X.h>
 
 const SPISettings ICM20649::m_settings = SPISettings(1000000, ICM20649_BITORDER, SPI_MODE0);
 
-
 void ICM20649::init() {
-    
+
     // begin sensor depending on selected protocol
     switch (config.communication_protocol) {
-    case Cfg::CommunicationProtocol::I2C:
-    {
-        safety::assert_or_safety_procedure(sensor.begin_I2C(), safety::errorSeverity::Error, "ICM: Failed to begin I2C");
+    case Cfg::CommunicationProtocol::I2C: {
+        safety::assert_or_safety_procedure(sensor.begin_I2C(), safety::errorSeverity::Error,
+                                           "ICM: Failed to begin I2C");
         break;
     }
-    case Cfg::CommunicationProtocol::SPI:
-    {
-        safety::assert_or_safety_procedure(sensor.begin_SPI(config.spi_cs, &SPI1), safety::errorSeverity::Error, "ICM: Failed to begin SPI. Pins: CS: %u, SCK: %u, MISO: %u, MOSI: %u", config.spi_cs, config.spi_sck, config.spi_miso, config.spi_mosi);
-		pinMode(config.spi_cs,OUTPUT);
+    case Cfg::CommunicationProtocol::SPI: {
+        safety::assert_or_safety_procedure(sensor.begin_SPI(config.spi_cs, &SPI1), safety::errorSeverity::Error,
+                                           "ICM: Failed to begin SPI. Pins: CS: %u, SCK: %u, MISO: %u, MOSI: %u",
+                                           config.spi_cs, config.spi_sck, config.spi_miso, config.spi_mosi);
+        pinMode(config.spi_cs, OUTPUT);
         break;
     }
-    default:
-    {
+    default: {
         // any other value is unexpected and will not allow the sensor to function.
-        safety::safety_procedure("Invalid ICM20649 protocol selected! Expects only I2C or SPI. Recieved: %u", safety::errorSeverity::Error, static_cast<uint32_t>(config.communication_protocol));
+        safety::safety_procedure("Invalid ICM20649 protocol selected! Expects only I2C or SPI. Recieved: %u",
+                                 safety::errorSeverity::Error, static_cast<uint32_t>(config.communication_protocol));
         break;
     }
     }
@@ -33,18 +33,20 @@ void ICM20649::init() {
     set_accel_range(config.accel_range);
     set_gyro_range(config.gyro_range);
 
-	// ICM20649 data starts at register 0x2D (ACCEL_XOUT_H) 0x80 is the SPI read flag.
+    // ICM20649 data starts at register 0x2D (ACCEL_XOUT_H) 0x80 is the SPI read flag.
     tx_buffer[0] = 0x80 | ICM20X_B0_ACCEL_XOUT_H;
-    for(int i = 1; i < 31; i++) {
+    for (int i = 1; i < 31; i++) {
         tx_buffer[i] = 0x00; // Dummy bytes to clock out the other 14 data bytes
     }
-	
+
     Serial.println("ICM CALIBRATING...");
     float gyro_offset_x = 0, gyro_offset_y = 0, gyro_offset_z = 0;
     for (uint32_t i = 0; i < config.num_calibration_reads; i++) {
-		if (config.communication_protocol == Cfg::CommunicationProtocol::SPI) {
+        if (config.communication_protocol == Cfg::CommunicationProtocol::SPI) {
             request_read();
-            while (!spi_event) { yield(); }
+            while (!spi_event) {
+                yield();
+            }
             read();
         } else {
             read(); // I2C fallback
@@ -61,24 +63,25 @@ void ICM20649::init() {
 
     set_offsets(gyro_offset_x, gyro_offset_y, gyro_offset_z);
 
-    Serial.printf("ICM CALIBRATION COMPLETE! Offsets: X: %f, Y: %f, Z: %f\n", gyro_offset_x, gyro_offset_y, gyro_offset_z);
+    Serial.printf("ICM CALIBRATION COMPLETE! Offsets: X: %f, Y: %f, Z: %f\n", gyro_offset_x, gyro_offset_y,
+                  gyro_offset_z);
 
     // Only reads taken after calibration count as the first valid reading.
     reads_since_valid = SENSOR_STALE_READS;
-
-
 }
 void ICM20649::request_read() {
-    if (config.communication_protocol != Cfg::CommunicationProtocol::SPI) return;
+    if (config.communication_protocol != Cfg::CommunicationProtocol::SPI)
+        return;
     if (transfer_in_progress)
         return;
-	// Configure SPI and lock the bus
+    // Configure SPI and lock the bus
     SPI1.beginTransaction(m_settings);
-	
-	digitalWrite(config.spi_cs, LOW); // Select the sensor (ICM is low triggerd)
-    
+
+    digitalWrite(config.spi_cs, LOW); // Select the sensor (ICM is low triggerd)
+
     // Non-blocking SPI transfer
-	safety::assert_or_safety_procedure(SPI1.transfer(tx_buffer, rx_buffer, 15, spi_event), safety::errorSeverity::Error, "=== Error in SPI1 transfer ===");
+    safety::assert_or_safety_procedure(SPI1.transfer(tx_buffer, rx_buffer, 15, spi_event), safety::errorSeverity::Error,
+                                       "=== Error in SPI1 transfer ===");
     transfer_in_progress = true;
 }
 
@@ -88,7 +91,8 @@ void ICM20649::read() {
         return;
     }
     if (reads_since_valid < SENSOR_STALE_READS && ++reads_since_valid == SENSOR_STALE_READS) {
-        SystemLog.error(Subsystem::SENSORS, "ICM IMU %u stopped giving valid readings\n", static_cast<uint32_t>(config.imu_name));
+        SystemLog.error(Subsystem::SENSORS, "ICM IMU %u stopped giving valid readings\n",
+                        static_cast<uint32_t>(config.imu_name));
     }
     // A dead IMU must not leave its last rates in place: the gimbal estimator
     // integrates them, so a frozen 10 rad/s would keep spinning the yaw estimate.
@@ -105,40 +109,41 @@ void ICM20649::read() {
 }
 
 bool ICM20649::parse_reading() {
-	if (config.communication_protocol == Cfg::CommunicationProtocol::I2C){
-		// get the event data from the sensor class
-		sensor.getEvent(&accel, &gyro, &temp);
-		// assign result to this object's members.
-		// could increase efficiency by specifying which values we need, and only assigning values to the object's members from that.
-		// However, getEvent will read all values from the sensor regardless, and assigning these values is very fast
+    if (config.communication_protocol == Cfg::CommunicationProtocol::I2C) {
+        // get the event data from the sensor class
+        sensor.getEvent(&accel, &gyro, &temp);
+        // assign result to this object's members.
+        // could increase efficiency by specifying which values we need, and only assigning values to the object's
+        // members from that. However, getEvent will read all values from the sensor regardless, and assigning these
+        // values is very fast
 
-		accel_X = accel.acceleration.x;
-		accel_Y = accel.acceleration.y;
-		accel_Z = accel.acceleration.z;
-		gyro_X = gyro.gyro.x;
-		gyro_Y = gyro.gyro.y;
-		gyro_Z = gyro.gyro.z;
+        accel_X = accel.acceleration.x;
+        accel_Y = accel.acceleration.y;
+        accel_Z = accel.acceleration.z;
+        gyro_X = gyro.gyro.x;
+        gyro_Y = gyro.gyro.y;
+        gyro_Z = gyro.gyro.z;
 
-		temperature = temp.temperature;
+        temperature = temp.temperature;
 
-		//copy the values to the data struct
-		comms_data.accel_X = accel_X;
-		comms_data.accel_Y = accel_Y;
-		comms_data.accel_Z = accel_Z;
-		comms_data.gyro_X = gyro_X;
-		comms_data.gyro_Y = gyro_Y;
-		comms_data.gyro_Z = gyro_Z;
-		comms_data.temperature = temperature;
-		return true;
-	}
-	if (transfer_in_progress) {
+        // copy the values to the data struct
+        comms_data.accel_X = accel_X;
+        comms_data.accel_Y = accel_Y;
+        comms_data.accel_Z = accel_Z;
+        comms_data.gyro_X = gyro_X;
+        comms_data.gyro_Y = gyro_Y;
+        comms_data.gyro_Z = gyro_Z;
+        comms_data.temperature = temperature;
+        return true;
+    }
+    if (transfer_in_progress) {
         if (spi_event) {
             digitalWrite(config.spi_cs, HIGH); // Deselect the sensor
 
             SPI1.endTransaction();
-			
-			spi_event.clearEvent();
-				
+
+            spi_event.clearEvent();
+
             transfer_in_progress = false;
 
             arm_dcache_delete(rx_buffer, sizeof(rx_buffer));
@@ -147,25 +152,27 @@ bool ICM20649::parse_reading() {
             // reads 0x00 or 0xFF. Reject that frame instead of parsing it as zeros.
             bool all_zero = true, all_ones = true;
             for (int i = 1; i < 15; i++) {
-                if (rx_buffer[i] != 0x00) all_zero = false;
-                if (rx_buffer[i] != 0xFF) all_ones = false;
+                if (rx_buffer[i] != 0x00)
+                    all_zero = false;
+                if (rx_buffer[i] != 0xFF)
+                    all_ones = false;
             }
             if (all_zero || all_ones) {
                 return false;
             }
 
             // Parse the 14 bytes into the AdafruitIMUSensor protected variables
-			
+
             // rx_buffer[0] is garbage response from setting tx_buffer[0] in init
 
-            int16_t raw_accel_x = (rx_buffer[1] << 8)  | rx_buffer[2];
-            int16_t raw_accel_y = (rx_buffer[3] << 8)  | rx_buffer[4];
-            int16_t raw_accel_z = (rx_buffer[5] << 8)  | rx_buffer[6];
-            
-            int16_t raw_gyro_x  = (rx_buffer[7] << 8)  | rx_buffer[8];
-            int16_t raw_gyro_y  = (rx_buffer[9] << 8)  | rx_buffer[10];
-            int16_t raw_gyro_z  = (rx_buffer[11] << 8) | rx_buffer[12];
-            
+            int16_t raw_accel_x = (rx_buffer[1] << 8) | rx_buffer[2];
+            int16_t raw_accel_y = (rx_buffer[3] << 8) | rx_buffer[4];
+            int16_t raw_accel_z = (rx_buffer[5] << 8) | rx_buffer[6];
+
+            int16_t raw_gyro_x = (rx_buffer[7] << 8) | rx_buffer[8];
+            int16_t raw_gyro_y = (rx_buffer[9] << 8) | rx_buffer[10];
+            int16_t raw_gyro_z = (rx_buffer[11] << 8) | rx_buffer[12];
+
             int16_t raw_temp = (rx_buffer[13] << 8) | rx_buffer[14];
 
             // Apply scaling multipliers
@@ -176,15 +183,15 @@ bool ICM20649::parse_reading() {
             gyro_X = raw_gyro_x * gyro_multiplier;
             gyro_Y = raw_gyro_y * gyro_multiplier;
             gyro_Z = raw_gyro_z * gyro_multiplier;
-			//copy the values to the data struct
-			comms_data.accel_X = accel_X;
-			comms_data.accel_Y = accel_Y;
-			comms_data.accel_Z = accel_Z;
-			comms_data.gyro_X = gyro_X;
-			comms_data.gyro_Y = gyro_Y;
-			comms_data.gyro_Z = gyro_Z;
-			comms_data.temperature = (raw_temp/333.87f)+21.0f; //Comfirm scaling is correct
-			return true;
+            // copy the values to the data struct
+            comms_data.accel_X = accel_X;
+            comms_data.accel_Y = accel_Y;
+            comms_data.accel_Z = accel_Z;
+            comms_data.gyro_X = gyro_X;
+            comms_data.gyro_Y = gyro_Y;
+            comms_data.gyro_Z = gyro_Z;
+            comms_data.temperature = (raw_temp / 333.87f) + 21.0f; // Comfirm scaling is correct
+            return true;
         }
         // Transfer didn't finish. Retain old state.
     }
@@ -211,42 +218,43 @@ float ICM20649::get_gyro_data_rate() {
 
 void ICM20649::set_accel_range(Cfg::ICMImuAccelRange range) {
     switch (range) {
-        case Cfg::ICMImuAccelRange::A_4G:
-            sensor.setAccelRange(ICM20649_ACCEL_RANGE_4_G);
-			accel_multiplier = GRAVITY_EARTH/8192.0;
-            break;
-        case Cfg::ICMImuAccelRange::A_8G:
-            sensor.setAccelRange(ICM20649_ACCEL_RANGE_8_G);
-			accel_multiplier = GRAVITY_EARTH/4096.0;
-            break;
-        case Cfg::ICMImuAccelRange::A_16G:
-            sensor.setAccelRange(ICM20649_ACCEL_RANGE_16_G);
-			accel_multiplier = GRAVITY_EARTH/2048.0;
-            break;
-        case Cfg::ICMImuAccelRange::A_30G:
-            sensor.setAccelRange(ICM20649_ACCEL_RANGE_30_G);
-			accel_multiplier = GRAVITY_EARTH/1024.0;;
-            break;
+    case Cfg::ICMImuAccelRange::A_4G:
+        sensor.setAccelRange(ICM20649_ACCEL_RANGE_4_G);
+        accel_multiplier = GRAVITY_EARTH / 8192.0;
+        break;
+    case Cfg::ICMImuAccelRange::A_8G:
+        sensor.setAccelRange(ICM20649_ACCEL_RANGE_8_G);
+        accel_multiplier = GRAVITY_EARTH / 4096.0;
+        break;
+    case Cfg::ICMImuAccelRange::A_16G:
+        sensor.setAccelRange(ICM20649_ACCEL_RANGE_16_G);
+        accel_multiplier = GRAVITY_EARTH / 2048.0;
+        break;
+    case Cfg::ICMImuAccelRange::A_30G:
+        sensor.setAccelRange(ICM20649_ACCEL_RANGE_30_G);
+        accel_multiplier = GRAVITY_EARTH / 1024.0;
+        ;
+        break;
     }
 }
 
 void ICM20649::set_gyro_range(Cfg::ICMImuGyroRange range) {
     switch (range) {
-        case Cfg::ICMImuGyroRange::DPS500:
-            sensor.setGyroRange(ICM20649_GYRO_RANGE_500_DPS);
-			gyro_multiplier = DPS_TO_RADS/65.5;
-            break;
-        case Cfg::ICMImuGyroRange::DPS1000:
-            sensor.setGyroRange(ICM20649_GYRO_RANGE_1000_DPS);
-			gyro_multiplier = DPS_TO_RADS/32.8;
-            break;
-        case Cfg::ICMImuGyroRange::DPS2000:
-            sensor.setGyroRange(ICM20649_GYRO_RANGE_2000_DPS);
-			gyro_multiplier = DPS_TO_RADS/16.4;
-            break;
-        case Cfg::ICMImuGyroRange::DPS4000:
-            sensor.setGyroRange(ICM20649_GYRO_RANGE_4000_DPS);
-			gyro_multiplier = DPS_TO_RADS/8.2;
-            break;
+    case Cfg::ICMImuGyroRange::DPS500:
+        sensor.setGyroRange(ICM20649_GYRO_RANGE_500_DPS);
+        gyro_multiplier = DPS_TO_RADS / 65.5;
+        break;
+    case Cfg::ICMImuGyroRange::DPS1000:
+        sensor.setGyroRange(ICM20649_GYRO_RANGE_1000_DPS);
+        gyro_multiplier = DPS_TO_RADS / 32.8;
+        break;
+    case Cfg::ICMImuGyroRange::DPS2000:
+        sensor.setGyroRange(ICM20649_GYRO_RANGE_2000_DPS);
+        gyro_multiplier = DPS_TO_RADS / 16.4;
+        break;
+    case Cfg::ICMImuGyroRange::DPS4000:
+        sensor.setGyroRange(ICM20649_GYRO_RANGE_4000_DPS);
+        gyro_multiplier = DPS_TO_RADS / 8.2;
+        break;
     }
 }

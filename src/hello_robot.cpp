@@ -2,7 +2,7 @@
 #include <wiring.h>
 
 #ifdef PROFILER
-Profiler prof; 
+Profiler prof;
 #endif
 
 void HelloRobot::init() {
@@ -41,11 +41,11 @@ void HelloRobot::init() {
     estimated_state_array_interrupt_safe = std::make_unique<RobotStateArray>(config.states);
 
     // initialize sensors
-	sensor_manager.init(config, *estimated_state_array_interrupt_safe);
-	// Begin cycle of reading sensor data. Wait for every encoder and IMU the
-	// estimators use to produce a valid reading so the estimators never start from
-	// default zeros.
-	sensor_manager.wait_for_first_read();
+    sensor_manager.init(config, *estimated_state_array_interrupt_safe);
+    // Begin cycle of reading sensor data. Wait for every encoder and IMU the
+    // estimators use to produce a valid reading so the estimators never start from
+    // default zeros.
+    sensor_manager.wait_for_first_read();
 
     estimator_manager.init(config.estimators, sensor_manager, can);
 
@@ -57,7 +57,7 @@ void HelloRobot::init() {
     reference_array.emplace(config.states);
     target_state_array.emplace(config.states);      // Temp ungoverned state
     hive_state_array_offset.emplace(config.states); // Hive offset state
-    
+
     cli.init(transmitter_manager, sensor_manager, *estimated_state_array, *target_state_array, loopc);
     // start the main loop watchdog
     watchdog.start();
@@ -85,58 +85,57 @@ void HelloRobot::run() {
         prof.end("Controls");
         prof.begin("Comms");
         update_comms();
-		prof.end("Comms"); 
+        prof.end("Comms");
         prof.begin("Safety");
         check_safety();
         prof.end("Safety");
 
         prof.begin("CLI");
-		cli.process();
+        cli.process();
         prof.end("CLI");
 #else
-		read_telemetry();
-		process_behaviors();
-		update_controls();
-		update_comms();
-		check_safety();
-		cli.process();
+        read_telemetry();
+        process_behaviors();
+        update_controls();
+        update_comms();
+        check_safety();
+        cli.process();
 #endif
-        loop_timing();		
-	}
+        loop_timing();
+    }
 }
 
-void HelloRobot::crash_report(){
-	// over Serial in the future, we'll send this directly over comms
-	if (CrashReport) {
-		while (1) {
-			Serial.println(CrashReport);
-			Serial.println("\nReflash to clear CrashReport (and also please "
-						   "fix why it crashed)");
-			delay(1000);
-		}
-	}
+void HelloRobot::crash_report() {
+    // over Serial in the future, we'll send this directly over comms
+    if (CrashReport) {
+        while (1) {
+            Serial.println(CrashReport);
+            Serial.println("\nReflash to clear CrashReport (and also please "
+                           "fix why it crashed)");
+            delay(1000);
+        }
+    }
 }
-void HelloRobot::read_telemetry(){
-	// read sensors and send to comms
-	// this happens in one function call 
-	sensor_manager.read();
-	sensor_manager.send_to_comms();
-	
-	// read CAN and send motor states to comms
-	can.read();
-	can.send_to_comms();
+void HelloRobot::read_telemetry() {
+    // read sensors and send to comms
+    // this happens in one function call
+    sensor_manager.read();
+    sensor_manager.send_to_comms();
+
+    // read CAN and send motor states to comms
+    can.read();
+    can.send_to_comms();
 
     // read ref and send to comms
     ref.read();
     ref.send_to_comms();
 
-	// read transmitter and send to comms
-	transmitter_manager.read();
-	transmitter_manager.send_to_comms();
-	
-	// Begin Sensor DMA transfer for next loop
-	sensor_manager.request_read();
-		
+    // read transmitter and send to comms
+    transmitter_manager.read();
+    transmitter_manager.send_to_comms();
+
+    // Begin Sensor DMA transfer for next loop
+    sensor_manager.request_read();
 }
 void HelloRobot::process_behaviors() {
     // manual controls on firmware
@@ -154,8 +153,8 @@ void HelloRobot::process_behaviors() {
         // clear the request
         Comms::comms_layer.get_hive_data().override_state_data.active = false;
 
-		SystemLog.info(Subsystem::GENERAL,"Overriding state with hive state\n");
-		hive_state_array_offset->from_comms_packet(Comms::comms_layer.get_hive_data().override_state_data.state);
+        SystemLog.info(Subsystem::GENERAL, "Overriding state with hive state\n");
+        hive_state_array_offset->from_comms_packet(Comms::comms_layer.get_hive_data().override_state_data.state);
 
         *estimated_state_array = *hive_state_array_offset;
         override_request = true;
@@ -169,12 +168,16 @@ void HelloRobot::update_controls() {
     noInterrupts();
     *estimated_state_array_interrupt_safe = *estimated_state_array;
     interrupts();
-    
+
     override_request = false;
     float current_feed = (*estimated_state_array)[Cfg::StateName::Feeder].get_position();
     float target_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
-    if ((feed - current_feed > 2 && transmitter_manager.is_teensy_mode()) || (target_feed - current_feed > 2 && transmitter_manager.is_hive_mode())) {
-        SystemLog.error(Subsystem::GENERAL,"Feeder is lowkey jammed. current ball count: %f, feed: %f, hive target: %f\n", (*estimated_state_array)[Cfg::StateName::Feeder].get_position(), feed, (*target_state_array)[Cfg::StateName::Feeder].get_position());
+    if ((feed - current_feed > 2 && transmitter_manager.is_teensy_mode()) ||
+        (target_feed - current_feed > 2 && transmitter_manager.is_hive_mode())) {
+        SystemLog.error(Subsystem::GENERAL,
+                        "Feeder is lowkey jammed. current ball count: %f, feed: %f, hive target: %f\n",
+                        (*estimated_state_array)[Cfg::StateName::Feeder].get_position(), feed,
+                        (*target_state_array)[Cfg::StateName::Feeder].get_position());
         feed = current_feed + 1;
         governor->set_position_reference(Cfg::StateName::Feeder, feed);
     }
@@ -208,12 +211,12 @@ void HelloRobot::update_comms() {
     if (false) { // Tests roundtrip comms latency. also needs to be set to true in hive.
         Comms::Sendable<TestLatencyData> latency_data;
         latency_data.data.current_time = micros();
-        latency_data.data.time_since_last_received = micros() - Comms::comms_layer.get_hive_data().latency_data.current_time;
+        latency_data.data.time_since_last_received =
+            micros() - Comms::comms_layer.get_hive_data().latency_data.current_time;
         latency_data.send_to_comms();
     }
 
     Comms::comms_layer.run();
-    
 }
 
 void HelloRobot::check_safety() {
@@ -221,8 +224,11 @@ void HelloRobot::check_safety() {
     bool is_slow_loop = check_slow_loop(loop_dt);
 
     uint16_t previous_reasons = safety_state.active_reasons();
-	
-    uint16_t reasons = safety_state.evaluate(transmitter_manager.pre_flight_check(), transmitter_manager.is_safety_mode(), Comms::comms_layer.is_configured(), is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active, sensor_manager.required_sensors_stale());
+
+    uint16_t reasons = safety_state.evaluate(transmitter_manager.pre_flight_check(),
+                                             transmitter_manager.is_safety_mode(), Comms::comms_layer.is_configured(),
+                                             is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active,
+                                             sensor_manager.required_sensors_stale());
 
     motors_armed = safety_state.motors_armed();
 
@@ -235,7 +241,8 @@ void HelloRobot::check_safety() {
     }
 
     if (is_slow_loop) {
-        SystemLog.error(Subsystem::GENERAL, "Slow loop with dt: %f, consecutive slow loops: %d\n", loop_dt, consecutive_slow_loops);
+        SystemLog.error(Subsystem::GENERAL, "Slow loop with dt: %f, consecutive slow loops: %d\n", loop_dt,
+                        consecutive_slow_loops);
     }
 
     if (reasons != previous_reasons) {
@@ -257,7 +264,8 @@ bool HelloRobot::check_slow_loop(float &loop_dt) {
     if (consecutive_slow_loops > MAX_CONSECUTIVE_SLOW_LOOPS) {
         can.zero_all_motors();
         // reset_teensy never returns, so this path has to log for itself
-        SystemLog.error(Subsystem::GENERAL, "Slow loop with dt: %f, consecutive slow loops: %d\n", loop_dt, consecutive_slow_loops);
+        SystemLog.error(Subsystem::GENERAL, "Slow loop with dt: %f, consecutive slow loops: %d\n", loop_dt,
+                        consecutive_slow_loops);
         SystemLog.error("Kowabunga bitches\n");
         reset_teensy();
     }
@@ -267,7 +275,8 @@ bool HelloRobot::check_slow_loop(float &loop_dt) {
 void HelloRobot::hold_feeder_position() {
     governor->hold_position(Cfg::StateName::Feeder, (*estimated_state_array)[Cfg::StateName::Feeder].get_position());
     if (has_lower_feeder) {
-        governor->hold_position(Cfg::StateName::LowerFeeder, (*estimated_state_array)[Cfg::StateName::LowerFeeder].get_position());
+        governor->hold_position(Cfg::StateName::LowerFeeder,
+                                (*estimated_state_array)[Cfg::StateName::LowerFeeder].get_position());
     }
 
     Cfg::StateName fed_state = has_lower_feeder ? Cfg::StateName::LowerFeeder : Cfg::StateName::Feeder;
@@ -282,11 +291,12 @@ void HelloRobot::hold_feeder_position() {
 void HelloRobot::loop_timing() {
     // print loopc every second to verify it is still alive
     if (loopc % 1000 == 0) {
-        //Serial.println(loopc);
+        // Serial.println(loopc);
     }
     // LED heartbeat -- linked to loop count to reveal slowdowns and
     // freezes.
-    loopc % (int)(1E3 / float(HEARTBEAT_FREQ)) < (int)(1E3 / float(5 * HEARTBEAT_FREQ)) ? digitalWrite(13, HIGH) : digitalWrite(13, LOW);
+    loopc % (int)(1E3 / float(HEARTBEAT_FREQ)) < (int)(1E3 / float(5 * HEARTBEAT_FREQ)) ? digitalWrite(13, HIGH)
+                                                                                        : digitalWrite(13, LOW);
     loopc++;
 
     // feed the watchdog to keep the loop running
@@ -297,44 +307,45 @@ void HelloRobot::loop_timing() {
 }
 
 void HelloRobot::apply_fast_mode() {
-	if (!transmitter_manager.is_fast_mode_active()) {
+    if (!transmitter_manager.is_fast_mode_active()) {
         return;
     }
-    
+
     float chassis_vel_x = (*target_state_array)[Cfg::StateName::ChassisX].get_velocity();
     float chassis_vel_y = (*target_state_array)[Cfg::StateName::ChassisY].get_velocity();
     float current_angle = (*estimated_state_array)[Cfg::StateName::ChassisHeading].get_position();
     float input_mag = sqrtf((chassis_vel_x * chassis_vel_x) + (chassis_vel_y * chassis_vel_y));
-    
-	constexpr float FAST_MODE_ENTER = 0.3f;
-	constexpr float FAST_MODE_EXIT = 0.1f;
-	// Hystersis to prevent twitching in and out of fast mode
+
+    constexpr float FAST_MODE_ENTER = 0.3f;
+    constexpr float FAST_MODE_EXIT = 0.1f;
+    // Hystersis to prevent twitching in and out of fast mode
     if (input_mag > FAST_MODE_ENTER) {
         fast_mode_engaged = true;
     } else if (input_mag < FAST_MODE_EXIT) {
         fast_mode_engaged = false;
     }
-    
-    
-    if (fast_mode_engaged) { 
+
+    if (fast_mode_engaged) {
         float stick_angle = atan2f(chassis_vel_y, chassis_vel_x);
 
         // Find the nearest 45 degree diagonal to our current heading
         constexpr float pi_over_4 = PI / 4.0f;
         constexpr float pi_over_2 = PI / 2.0f;
-            
+
         float offset = current_angle - stick_angle;
-        float snapped_offset = roundf((offset - pi_over_4) / pi_over_2) * pi_over_2 + pi_over_4; 
-            
+        float snapped_offset = roundf((offset - pi_over_4) / pi_over_2) * pi_over_2 + pi_over_4;
+
         float target_angle = stick_angle + snapped_offset;
 
         // Shortest path to the target diagonal
         float error = target_angle - current_angle;
-        while (error > PI) error -= TWO_PI;
-        while (error < -PI) error += TWO_PI;
+        while (error > PI)
+            error -= TWO_PI;
+        while (error < -PI)
+            error += TWO_PI;
         // P controller
-        constexpr float kp = 5.0f; 
+        constexpr float kp = 5.0f;
         float auto_spin_vel = error * kp;
         (*target_state_array)[Cfg::StateName::ChassisHeading].set_velocity(auto_spin_vel);
-	}
+    }
 }
