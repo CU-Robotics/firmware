@@ -8,6 +8,7 @@
 #include "controls/robot_state_array.hpp"
 #include "utils/system_log.hpp"
 #include "utils/profiler.hpp"
+#include "comms/comms_layer.hpp"
 /* Adding new commands is simple.
    add command to command dictionary block below
    If it is live add to live mode enum and switch statement above
@@ -27,7 +28,8 @@ public:
 		ESTIMATED_STATE,
 		TARGET_STATE,
 		SENSORS,
-		HEARTBEAT
+		HEARTBEAT,
+		COMMS
 	};
 	/// @brief number of live views allowed at once
 	static constexpr uint8_t MAX_LIVE_VIEWS = 4;
@@ -85,6 +87,8 @@ private:
     void cmd_live();
     /// @brief CLI function to handle logging
     void cmd_log();
+    /// @brief CLI comms function
+    void cmd_comms();
     /// @brief handles case where live command is used
     void render_live_view();
     /// @brief Parse CLI stream from serial
