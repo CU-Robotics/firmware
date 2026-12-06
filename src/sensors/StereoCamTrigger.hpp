@@ -40,6 +40,8 @@ class StereoCamTrigger : public Sensor {
     void track_exposures();
 
     /// @brief drive two pins HIGH for the configured pulse width, then LOW
+    /// @param pin_a the first pin to pulse
+    /// @param pin_b the second pin to pulse
     void pulse(uint32_t pin_a, uint32_t pin_b) const;
 
     /// @brief pulse line 2 on both cameras to reset their frame counters and reset ours to match
