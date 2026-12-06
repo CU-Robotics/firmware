@@ -28,7 +28,7 @@ public:
     /// @brief Initialize the sensor manager with configuration data. This will configure and initialize all sensors.
     /// @param config_data The configuration data to use to initialize the sensor manager and all sensors
     /// @param isr_safe_map to bind local state map with estimated state map
-    void init(const Cfg::RobotConfig& config_data, std::unique_ptr<RobotStateArray>* isr_safe_map);
+    void init(const Cfg::RobotConfig& config_data, RobotStateArray& isr_safe_map);
 
     /// @brief Configure the sensors based on the configuration data
     /// @param config_data The configuration data to use to configure the sensors
@@ -36,7 +36,7 @@ public:
 
     /// @brief Call each sensor's init function
     /// @param isr_safe_map for binding to estimated state
-    void initialize_sensors(std::unique_ptr<RobotStateArray>* isr_safe_map);
+    void initialize_sensors(RobotStateArray& isr_safe_map);
     
     /// @brief calls IMU's request_read function and start first encoder's dma transfer
 	void request_read();
@@ -115,13 +115,14 @@ private:
         auto it = sensors.find(name);
 
         if (it == sensors.end()) {
-            safety::safety_procedure("SensorManager: failed to get sensor with name %u, sensor not found", static_cast<uint32_t>(name));
+            safety::safety_procedure("SensorManager: failed to get sensor with name %u, sensor not found", safety::errorSeverity::Error, static_cast<uint32_t>(name));
+            return nullptr;
         }
 
         auto result = std::dynamic_pointer_cast<T>(it->second);
 
         if (!result) {
-            safety::safety_procedure("SensorManager: sensor with name %u found but is not of the requested type", static_cast<uint32_t>(name));
+            safety::safety_procedure("SensorManager: sensor with name %u found but is not of the requested type", safety::errorSeverity::Error, static_cast<uint32_t>(name));
         }
 
         return result;

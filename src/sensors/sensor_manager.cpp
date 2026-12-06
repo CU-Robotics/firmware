@@ -20,7 +20,7 @@ SensorManager::~SensorManager() {
     Serial.println("SPI Ended");
 }
 
-void SensorManager::init(const Cfg::RobotConfig& config_data, std::unique_ptr<RobotStateArray>* isr_safe_map) {
+void SensorManager::init(const Cfg::RobotConfig& config_data, RobotStateArray& isr_safe_map) {
     instance = this;
     // Put all chip selects high
     for (const auto& enc : config_data.buff_encoders) {
@@ -71,7 +71,7 @@ void SensorManager::configure_sensors(const Cfg::RobotConfig& config_data) {
     if (config_data.icm_imus.size() > 1) {
         // Note the ICM IMU non-blocking logic is only capable of working with 1 IMU on the same spi bus
         // If another ICM IMU is added it will need to be daisy chained like the buff encoders or put on a seperate spi bus
-		safety::safety_procedure("SensorManager only supports a single ICM20649 IMU.");
+		safety::safety_procedure("SensorManager only supports a single ICM20649 IMU.", safety::errorSeverity::Error);
 	}
     for (const auto &icm_config : config_data.icm_imus) {
         Serial.printf("Configuring ICM20649 with name %u\n", static_cast<uint32_t>(icm_config.imu_name));
@@ -111,7 +111,7 @@ void SensorManager::configure_sensors(const Cfg::RobotConfig& config_data) {
     icm_required = !config_data.icm_imus.empty() && used_by_estimator(config_data.icm_imus[0].imu_name);
 }
 
-void SensorManager::initialize_sensors(std::unique_ptr<RobotStateArray>* isr_safe_map){
+void SensorManager::initialize_sensors(RobotStateArray& isr_safe_map){
     for (auto &[sensor_name, sensor] : sensors) {
         sensor->provide_isr_map(isr_safe_map);
         sensor->init();
