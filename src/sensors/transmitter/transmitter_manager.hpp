@@ -41,6 +41,6 @@ public:
     
 private:
     /// @brief pointer to the transmitter object. This is allocated and assigned upin initialization based on the provided configuration.
-    std::unique_ptr<Transmitter> transmitter;;
+    std::unique_ptr<Transmitter> transmitter;
 
 };
