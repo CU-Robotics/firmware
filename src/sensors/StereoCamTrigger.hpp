@@ -5,7 +5,6 @@
 #include "sensors/sensor.hpp"
 #include <Arduino.h>
 #include <avr/interrupt.h>
-#include <memory>
 
 /// @brief define to enable FPS logging in the timer interrupt callback (debugging)
 
@@ -18,7 +17,7 @@ class StereoCamTrigger : public Sensor {
     /// @brief data to be sent to comms
     StereoCamTriggerData comms_data;
     /// @brief local estimated state map for interrupt safe data transfer
-    static std::unique_ptr<RobotStateArray> *estimated_state_map_interrupt_safe;
+    static RobotStateArray *estimated_state_map_interrupt_safe;
 
     /// @brief Teensyduino timer instance used to maintain signal
     IntervalTimer timer;
@@ -48,7 +47,7 @@ class StereoCamTrigger : public Sensor {
 
     /// @brief Bind the interrupt-safe estimated state map used by the exposure ISR.
     /// @param safe_map Interrupt-safe estimated state map owned by HelloRobot.
-    void provide_isr_map(std::unique_ptr<RobotStateArray> *safe_map) override;
+    void provide_isr_map(RobotStateArray &safe_map) override;
 
     /// @brief Handles pending counter sync requests
     void read() override;
