@@ -2,38 +2,40 @@
 
 #include "motor.hpp"
 
-/// @brief C610 controller driver. This manages generating CAN output messages and processing incomming CAN messages into a state array.
-/// @brief Datasheet: https://rm-static.djicdn.com/tem/17348/RoboMaster%20C610%20Brushless%20DC%20Motor%20Speed%20Controller%20User%20Guide.pdf
-/// @note Motors must be explicitly constructed to avoid uninitialized parameters. Motors exist to be managed by CANManager.
+/// @brief C610 controller driver. This manages generating CAN output messages and processing incomming CAN messages
+/// into a state array.
+/// @brief Datasheet:
+/// https://rm-static.djicdn.com/tem/17348/RoboMaster%20C610%20Brushless%20DC%20Motor%20Speed%20Controller%20User%20Guide.pdf
+/// @note Motors must be explicitly constructed to avoid uninitialized parameters. Motors exist to be managed by
+/// CANManager.
 class C610 : public Motor {
-public:
+  public:
     /// @brief Deleted default constructor, must explicitly construct this object. Incomplete objects are not allowed
     C610() = delete;
 
     /// @brief Main constructor. Defines the controller type, global ID, id, and can bus
-    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor type, and motor name.
-    C610(const Cfg::Motor& motor_config)
-        : Motor(motor_config) {
-        m_base_id = 0x200;
-    }
+    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor
+    /// type, and motor name.
+    C610(const Cfg::Motor &motor_config) : Motor(motor_config) { m_base_id = 0x200; }
 
     /// @brief Destructor, does nothing
-    ~C610() override { }
+    ~C610() override {}
 
-public:
+  public:
     /// @brief Initialize the motor by zeroing it
     void init() override;
 
     /// @brief Common read command. Fills given message if successful
     /// @param msg The message buffer to fill data into
     /// @return 0 on failure, 1 on success
-    int read(CAN_message_t& msg) override;
+    int read(CAN_message_t &msg) override;
 
-    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent over the CAN line
+    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent
+    /// over the CAN line
     /// @param msg The message buffer to fill data into
     /// @return The index in the buffer where the motor data was written
     /// @note Does not issue a CAN command over the bus
-    int write(CAN_message_t& msg) const override;
+    int write(CAN_message_t &msg) const override;
 
     /// @brief Zero the motor. This is a safety function to ensure the motor is not actively driving
     /// @note Does not issue a CAN command over the bus
@@ -43,13 +45,10 @@ public:
     /// @param torque A value between [-1, 1] representing the torque range of [-10A, 10A]
     void execute_motor_torque_command(float torque) override;
 
-private:
-
-
-private:
+  private:
+  private:
     /// @brief The maximum torque value
     const int32_t m_max_torque = 10000;
     /// @brief The minimum torque value
     const int32_t m_min_torque = -10000;
-
 };

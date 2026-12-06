@@ -16,9 +16,9 @@ void Profiler::begin(const char *name) {
     for (uint32_t i = 0; i < PROF_MAX_SECTIONS; i++) {
         if (strcmp(sections[i].name, name) == 0 || (sections[i].count == 0 && sections[i].name[0] == '\0')) {
             strncpy(sections[i].name, name, PROF_MAX_NAME);
-            sections[i].name[PROF_MAX_NAME] = '\0'; 
+            sections[i].name[PROF_MAX_NAME] = '\0';
             sections[i].start_time = micros();
-            sections[i].started = 1; 
+            sections[i].started = 1;
             return;
         }
     }
@@ -29,7 +29,8 @@ void Profiler::end(const char *name) {
 #ifdef PROFILER
     for (uint32_t i = 0; i < PROF_MAX_SECTIONS; i++) {
         if (strcmp(sections[i].name, name) == 0) {
-            if (!sections[i].started) return;
+            if (!sections[i].started)
+                return;
 
             uint32_t delta = micros() - sections[i].start_time;
 
@@ -41,7 +42,7 @@ void Profiler::end(const char *name) {
             } else {
                 // Subsequent runs: Moving Average
                 sections[i].avg_time = (sections[i].avg_time * 0.99f) + ((float)delta * 0.01f);
-                
+
                 // Track absolute max
                 if (delta > sections[i].max_time) {
                     sections[i].max_time = delta;
@@ -49,7 +50,7 @@ void Profiler::end(const char *name) {
             }
 
             sections[i].count++;
-            sections[i].started = 0; 
+            sections[i].started = 0;
             return;
         }
     }
@@ -64,10 +65,8 @@ void Profiler::print_summary() {
 
     for (uint32_t i = 0; i < PROF_MAX_SECTIONS; i++) {
         if (sections[i].name[0] != '\0' && sections[i].count > 0) {
-            
-            Serial.printf(" %-16s | %13u | %13u \n", 
-                          sections[i].name, 
-                          (uint32_t)sections[i].avg_time, 
+
+            Serial.printf(" %-16s | %13u | %13u \n", sections[i].name, (uint32_t)sections[i].avg_time,
                           sections[i].max_time);
         }
     }

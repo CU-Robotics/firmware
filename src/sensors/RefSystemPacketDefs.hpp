@@ -176,7 +176,8 @@ struct GameStatus {
     /// @brief 1: RMUC. 2: Reserved. 3: Reserved. 4: RMUL 3v3. 5: RUML 1v1.
     uint8_t competition_type : 4 = 0;
     /// @brief Current stage of the competition \n
-    /// @brief 0: pre-competition. 1: preparation. 2: 15s Ref System initialization. 3: 5s countdown. 4: In competition. 5: Result calculation.
+    /// @brief 0: pre-competition. 1: preparation. 2: 15s Ref System initialization. 3: 5s countdown. 4: In competition.
+    /// 5: Result calculation.
     uint8_t current_stage : 4 = 0;
     /// @brief Remaining time of the current round in seconds
     uint16_t round_time_remaining = 0;
@@ -346,7 +347,8 @@ struct EventData {
     uint8_t raw[REF_MAX_PACKET_SIZE] = {0};
     /// @brief Reload zone status; 0 if no robot is in the reload zone, 1 if at least one robot is in the reload zone
     uint16_t reload_zone_status = 0;
-    /// @brief Capture point status; 0 if uncaptured, 1 if captured by own team, 2 if captured by enemy team, 3 if captured by both teams
+    /// @brief Capture point status; 0 if uncaptured, 1 if captured by own team, 2 if captured by enemy team, 3 if
+    /// captured by both teams
     uint16_t capture_point_status = 0;
 
     /// @brief Prints the EventData packet
@@ -375,7 +377,8 @@ struct EventData {
 };
 
 /// @brief Referee warning data
-/// @note transmitted when one's team is issued a penalty/forfeiture and at a fixed frequency of 1 Hz in other cases to all robots of the penalized team
+/// @note transmitted when one's team is issued a penalty/forfeiture and at a fixed frequency of 1 Hz in other cases to
+/// all robots of the penalized team
 /// @note ID: 0x0104
 struct RefereeWarning {
     /// @brief Size of the RefereeWarning packet in bytes
@@ -391,7 +394,8 @@ struct RefereeWarning {
     /// @brief ID of the own side's offending robot that received the last penalty
     /// @note This is in Ref's global robot ID, not the team's robot ID (ie red 1 is ID 1, blue 1 is ID 101)
     uint8_t last_received_robot_ID = 0;
-    /// @brief Number of violations (at the corresponding penalty level) triggered by the own side's offending robot that received the last penalty.
+    /// @brief Number of violations (at the corresponding penalty level) triggered by the own side's offending robot
+    /// that received the last penalty.
     /// @note Default value is 0.
     uint8_t last_num_violations = 0;
 
@@ -427,13 +431,15 @@ struct DartStatus {
     /// @brief Time remaining for the dart to be launched in seconds
     uint8_t time_remaining = 0;
     /// @brief Target that was last hit by a dart of the own side.
-    /// @brief 0: Default. 1: Outpost. 2: Fixed target in Base. 3: Random fixed target in Base. 4: Random moving target in Base. 5: Terminal moving target in Base.
+    /// @brief 0: Default. 1: Outpost. 2: Fixed target in Base. 3: Random fixed target in Base. 4: Random moving target
+    /// in Base. 5: Terminal moving target in Base.
     uint16_t target_last_hit : 3;
     /// @brief Total number of recent hits to a target in the opponent team
     /// @brief 0: Default. 4: Max.
     uint16_t num_recent_hits : 3;
     /// @brief Target currently selected to be hit by the dart.
-    /// @brief 0: No target or Outpost. 1: Fixed target in Base. 2: Random fixed target in Base. 3: Random moving target in Base. 4: Terminal moving target in Base.
+    /// @brief 0: No target or Outpost. 1: Fixed target in Base. 2: Random fixed target in Base. 3: Random moving target
+    /// in Base. 4: Terminal moving target in Base.
     uint16_t current_target : 3;
     /// @brief Reserved.
     uint16_t reserved : 7;
@@ -583,7 +589,8 @@ struct RobotPowerHeat {
         reserved_1 = (data[1] << 8) | data[0];
         reserved_2 = (data[3] << 8) | data[2];
 
-        uint32_t reserved_3_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) | (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
+        uint32_t reserved_3_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) |
+                                  (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
         memcpy(&reserved_3, &reserved_3_raw, sizeof(reserved_3));
 
         buffer_energy = (data[9] << 8) | data[8];
@@ -633,11 +640,14 @@ struct RobotPosition {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
 
-        uint32_t x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
+        uint32_t x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
+                         (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
         memcpy(&x, &x_raw, sizeof(x));
-        uint32_t y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) | (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
+        uint32_t y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) |
+                         (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
         memcpy(&y, &y_raw, sizeof(y));
-        uint32_t angle_raw = (static_cast<uint32_t>(data[11]) << 24) | (static_cast<uint32_t>(data[10]) << 16) | (static_cast<uint32_t>(data[9]) << 8) | static_cast<uint32_t>(data[8]);
+        uint32_t angle_raw = (static_cast<uint32_t>(data[11]) << 24) | (static_cast<uint32_t>(data[10]) << 16) |
+                             (static_cast<uint32_t>(data[9]) << 8) | static_cast<uint32_t>(data[8]);
         memcpy(&angle, &angle_raw, sizeof(angle));
     }
 };
@@ -653,7 +663,8 @@ struct RobotBuff {
     /// @note this is only the FrameData data rather than the whole ref packet
     uint8_t raw[REF_MAX_PACKET_SIZE] = {0};
 
-    /// @brief Robot's HP recovery buff (in percentage; a value of 10 indicates that HP recovery per second is 10% of the maximum HP.)
+    /// @brief Robot's HP recovery buff (in percentage; a value of 10 indicates that HP recovery per second is 10% of
+    /// the maximum HP.)
     uint8_t hp_recovery = 0;
     /// @brief Robot's barrel cooling rate (in absolute value; a value of 5 indicates a cooling rate of 5 times.)
     uint16_t heat_cooling = 0;
@@ -702,10 +713,12 @@ struct DamageStatus {
     uint8_t raw[REF_MAX_PACKET_SIZE] = {0};
 
     /// @brief ID of the armor plate that was hit
-    /// @note This is only valid if the damage was from projectiles, collisions, going offline, or Speed Monitor Module going offline.
+    /// @note This is only valid if the damage was from projectiles, collisions, going offline, or Speed Monitor Module
+    /// going offline.
     uint8_t armor_plate_ID : 4;
     /// @brief Type of damage
-    /// @brief 0: Projectiles. 1: Critical Ref System Module goes offline. 2: Shooting too fast (speed). 3: Barrel overheat. 4: Power limit exceeded. 5: Collision.
+    /// @brief 0: Projectiles. 1: Critical Ref System Module goes offline. 2: Shooting too fast (speed). 3: Barrel
+    /// overheat. 4: Power limit exceeded. 5: Collision.
     uint8_t damage_type : 4;
 
     /// @brief Prints the DamageStatus packet
@@ -770,7 +783,8 @@ struct LaunchingStatus {
         projectile_type = data[0];
         launching_mechanism = data[1];
         launching_frequency = data[2];
-        uint32_t initial_speed_raw = (static_cast<uint32_t>(data[6]) << 24) | (static_cast<uint32_t>(data[5]) << 16) | (static_cast<uint32_t>(data[4]) << 8) | static_cast<uint32_t>(data[3]);
+        uint32_t initial_speed_raw = (static_cast<uint32_t>(data[6]) << 24) | (static_cast<uint32_t>(data[5]) << 16) |
+                                     (static_cast<uint32_t>(data[4]) << 8) | static_cast<uint32_t>(data[3]);
         memcpy(&initial_speed, &initial_speed_raw, sizeof(initial_speed));
     }
 
@@ -936,7 +950,8 @@ struct RFIDStatus {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        uint32_t rfid_status = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
+        uint32_t rfid_status = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
+                               (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
         our_base_buff_point = rfid_status & 0x01;
         our_central_elevated_ground = (rfid_status >> 1) & 0x01;
         their_central_elevated_ground = (rfid_status >> 2) & 0x01;
@@ -995,9 +1010,11 @@ struct DartCommand {
     uint8_t status = 0;
     /// @brief Reserved
     uint8_t reserved = 0;
-    /// @brief Remaining competition time when the attack target is changed. Unit: s. If no target change occurs, the value is 0 by default
+    /// @brief Remaining competition time when the attack target is changed. Unit: s. If no target change occurs, the
+    /// value is 0 by default
     uint16_t time_remaining_on_target_change = 0;
-    /// @brief Remaining competition time when the Operator confirms the launch command for the last time. Unit: s. Initial value: 0.
+    /// @brief Remaining competition time when the Operator confirms the launch command for the last time. Unit: s.
+    /// Initial value: 0.
     uint16_t time_remaining_on_launch_confirm = 0;
 
     /// @brief Prints the DartCommand packet
@@ -1072,25 +1089,35 @@ struct GroundRobotPositions {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
 
-        uint32_t hero_x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
+        uint32_t hero_x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
+                              (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
         memcpy(&hero_x, &hero_x_raw, sizeof(hero_x));
-        uint32_t hero_y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) | (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
+        uint32_t hero_y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) |
+                              (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
         memcpy(&hero_y, &hero_y_raw, sizeof(hero_y));
-        uint32_t engineer_x_raw = (static_cast<uint32_t>(data[11]) << 24) | (static_cast<uint32_t>(data[10]) << 16) | (static_cast<uint32_t>(data[9]) << 8) | static_cast<uint32_t>(data[8]);
+        uint32_t engineer_x_raw = (static_cast<uint32_t>(data[11]) << 24) | (static_cast<uint32_t>(data[10]) << 16) |
+                                  (static_cast<uint32_t>(data[9]) << 8) | static_cast<uint32_t>(data[8]);
         memcpy(&engineer_x, &engineer_x_raw, sizeof(engineer_x));
-        uint32_t engineer_y_raw = (static_cast<uint32_t>(data[15]) << 24) | (static_cast<uint32_t>(data[14]) << 16) | (static_cast<uint32_t>(data[13]) << 8) | static_cast<uint32_t>(data[12]);
+        uint32_t engineer_y_raw = (static_cast<uint32_t>(data[15]) << 24) | (static_cast<uint32_t>(data[14]) << 16) |
+                                  (static_cast<uint32_t>(data[13]) << 8) | static_cast<uint32_t>(data[12]);
         memcpy(&engineer_y, &engineer_y_raw, sizeof(engineer_y));
-        uint32_t standard_3_x_raw = (static_cast<uint32_t>(data[19]) << 24) | (static_cast<uint32_t>(data[18]) << 16) | (static_cast<uint32_t>(data[17]) << 8) | static_cast<uint32_t>(data[16]);
+        uint32_t standard_3_x_raw = (static_cast<uint32_t>(data[19]) << 24) | (static_cast<uint32_t>(data[18]) << 16) |
+                                    (static_cast<uint32_t>(data[17]) << 8) | static_cast<uint32_t>(data[16]);
         memcpy(&standard_3_x, &standard_3_x_raw, sizeof(standard_3_x));
-        uint32_t standard_3_y_raw = (static_cast<uint32_t>(data[23]) << 24) | (static_cast<uint32_t>(data[22]) << 16) | (static_cast<uint32_t>(data[21]) << 8) | static_cast<uint32_t>(data[20]);
+        uint32_t standard_3_y_raw = (static_cast<uint32_t>(data[23]) << 24) | (static_cast<uint32_t>(data[22]) << 16) |
+                                    (static_cast<uint32_t>(data[21]) << 8) | static_cast<uint32_t>(data[20]);
         memcpy(&standard_3_y, &standard_3_y_raw, sizeof(standard_3_y));
-        uint32_t standard_4_x_raw = (static_cast<uint32_t>(data[27]) << 24) | (static_cast<uint32_t>(data[26]) << 16) | (static_cast<uint32_t>(data[25]) << 8) | static_cast<uint32_t>(data[24]);
+        uint32_t standard_4_x_raw = (static_cast<uint32_t>(data[27]) << 24) | (static_cast<uint32_t>(data[26]) << 16) |
+                                    (static_cast<uint32_t>(data[25]) << 8) | static_cast<uint32_t>(data[24]);
         memcpy(&standard_4_x, &standard_4_x_raw, sizeof(standard_4_x));
-        uint32_t standard_4_y_raw = (static_cast<uint32_t>(data[31]) << 24) | (static_cast<uint32_t>(data[30]) << 16) | (static_cast<uint32_t>(data[29]) << 8) | static_cast<uint32_t>(data[28]);
+        uint32_t standard_4_y_raw = (static_cast<uint32_t>(data[31]) << 24) | (static_cast<uint32_t>(data[30]) << 16) |
+                                    (static_cast<uint32_t>(data[29]) << 8) | static_cast<uint32_t>(data[28]);
         memcpy(&standard_4_y, &standard_4_y_raw, sizeof(standard_4_y));
-        uint32_t reserved_1_raw = (static_cast<uint32_t>(data[35]) << 24) | (static_cast<uint32_t>(data[34]) << 16) | (static_cast<uint32_t>(data[33]) << 8) | static_cast<uint32_t>(data[32]);
+        uint32_t reserved_1_raw = (static_cast<uint32_t>(data[35]) << 24) | (static_cast<uint32_t>(data[34]) << 16) |
+                                  (static_cast<uint32_t>(data[33]) << 8) | static_cast<uint32_t>(data[32]);
         memcpy(&reserved_1, &reserved_1_raw, sizeof(reserved_1));
-        uint32_t reserved_2_raw = (static_cast<uint32_t>(data[39]) << 24) | (static_cast<uint32_t>(data[38]) << 16) | (static_cast<uint32_t>(data[37]) << 8) | static_cast<uint32_t>(data[36]);
+        uint32_t reserved_2_raw = (static_cast<uint32_t>(data[39]) << 24) | (static_cast<uint32_t>(data[38]) << 16) |
+                                  (static_cast<uint32_t>(data[37]) << 8) | static_cast<uint32_t>(data[36]);
         memcpy(&reserved_2, &reserved_2_raw, sizeof(reserved_2));
     }
 };
@@ -1198,7 +1225,8 @@ struct SentryDecision {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        sentry_info = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
+        sentry_info = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
+                      (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
         sentry_info_2 = (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
     }
 };
@@ -1331,7 +1359,8 @@ struct CustomControllerRobot {
 /// @note ID: 0x0303
 struct SmallMapCommand {
     /// @brief Size of the SmallMapCommand packet in bytes
-    /// @note The 2026, version 1.3.1 spec says this packet is 15 bytes, but its members sum to 12 bytes. This is likely a typo, but keep an eye out for issues with this packet size.
+    /// @note The 2026, version 1.3.1 spec says this packet is 15 bytes, but its members sum to 12 bytes. This is likely
+    /// a typo, but keep an eye out for issues with this packet size.
     static const uint8_t packet_size = 12;
 
     /// @brief The raw byte array of data received from ref
@@ -1367,9 +1396,13 @@ struct SmallMapCommand {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        uint32_t target_position_x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
+        uint32_t target_position_x_raw = (static_cast<uint32_t>(data[3]) << 24) |
+                                         (static_cast<uint32_t>(data[2]) << 16) |
+                                         (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
         memcpy(&target_position_x, &target_position_x_raw, sizeof(target_position_x));
-        uint32_t target_position_y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) | (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
+        uint32_t target_position_y_raw = (static_cast<uint32_t>(data[7]) << 24) |
+                                         (static_cast<uint32_t>(data[6]) << 16) |
+                                         (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
         memcpy(&target_position_y, &target_position_y_raw, sizeof(target_position_y));
         cmd_keyboard = data[8];
         target_robot_id = data[9];
@@ -1823,7 +1856,8 @@ struct VTMRemoteControl {
     /// @param bit_offset Offset of the first bit to read
     /// @param bit_length Number of bits to read
     /// @return Extracted bit-field value
-    static uint16_t read_bits(const uint8_t packet[VTM_REMOTE_CONTROL_PACKET_SIZE], uint16_t bit_offset, uint8_t bit_length) {
+    static uint16_t read_bits(const uint8_t packet[VTM_REMOTE_CONTROL_PACKET_SIZE], uint16_t bit_offset,
+                              uint8_t bit_length) {
         uint16_t value = 0;
         for (uint8_t i = 0; i < bit_length; i++) {
             uint16_t source_bit = bit_offset + i;
