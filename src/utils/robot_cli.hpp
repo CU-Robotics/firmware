@@ -1,22 +1,15 @@
 #pragma once
 #include <Arduino.h>
-#include <optional>
 
-#include "controls/robot_state_array.hpp"
-#include "sensors/transmitter/transmitter_manager.hpp"
-#include "sensors/sensor_manager.hpp"
-#include "controls/robot_state_array.hpp"
-#include "utils/system_log.hpp"
-#include "utils/profiler.hpp"
-#include "comms/comms_layer.hpp"
+class TransmitterManager;
+class SensorManager;
+class RobotStateArray;
+
 /* Adding new commands is simple.
    Add the command to the commands dictionary in RobotCLI::parse_serial_stream (robot_cli.cpp).
    If it is a live view, also add it to the LiveMode enum below, to the switch
    in RobotCLI::render_live_view, and to the view_dict lookup table in RobotCLI::cmd_live.
  */
-#ifdef PROFILER
-extern Profiler prof; 
-#endif
 /// @brief Command line interface for real-time monitoring and debugging over serial.
 class RobotCLI {
 public:

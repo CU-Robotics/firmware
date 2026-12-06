@@ -1,5 +1,14 @@
 #include "robot_cli.hpp"
 
+#include <cstring>
+
+#include "comms/comms_layer.hpp"
+#include "controls/robot_state_array.hpp"
+#include "sensors/sensor_manager.hpp"
+#include "sensors/transmitter/transmitter_manager.hpp"
+#include "utils/profiler.hpp"
+#include "utils/system_log.hpp"
+
 void RobotCLI::init(
     TransmitterManager& tx,
     SensorManager& sensors,
