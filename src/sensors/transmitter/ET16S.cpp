@@ -136,13 +136,21 @@ void ET16S::read() {
         return;
     }
 
-    if (!packet_ready)
+    // Snapshot the packet with interrupts off so the DMA ISR can't swap active_buffer mid-copy
+    noInterrupts();
+    if (!packet_ready) {
+        interrupts();
         return;
+    }
     packet_ready = false;
+    for (size_t i = 0; i < ET16S_PACKET_SIZE; i++) {
+        last_frame[i] = active_buffer[i];
+    }
+    interrupts();
 
-    // Validate that the ping pong buffer holds a complete aligned frame
-    if (active_buffer[0] == 0x0F && active_buffer[24] == 0x00) {
-        format_raw((uint8_t *)active_buffer);
+    // Validate that the snapshot holds a complete aligned frame
+    if (last_frame[0] == 0x0F && last_frame[24] == 0x00) {
+        format_raw(last_frame);
         channel[16].data = channel[16].raw_format;
         set_channel_data();
         test_connection();
@@ -195,14 +203,14 @@ void ET16S::print_live_data() {
     Serial.print(" RAW BUF: ");
     if (active_buffer != nullptr) {
         for (int i = 0; i < ET16S_PACKET_SIZE; i++) {
-            if (i == 0 && active_buffer[i] == 0x0F) {
+            if (i == 0 && last_frame[i] == 0x0F) {
                 Serial.print("\033[32m0F \033[0m"); // Green if header is perfectly aligned
-            } else if (i == 24 && active_buffer[i] == 0x00) {
+            } else if (i == 24 && last_frame[i] == 0x00) {
                 Serial.print("\033[32m00 \033[0m"); // Green if footer is perfectly aligned
             } else if (i == 0 || i == 24) {
-                Serial.printf("\033[31m%02X \033[0m", active_buffer[i]); // Red if misaligned
+                Serial.printf("\033[31m%02X \033[0m", last_frame[i]); // Red if misaligned
             } else {
-                Serial.printf("%02X ", active_buffer[i]);
+                Serial.printf("%02X ", last_frame[i]);
             }
         }
     } else {

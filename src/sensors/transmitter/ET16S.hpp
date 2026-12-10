@@ -370,6 +370,10 @@ class ET16S : public Transmitter {
     /// @brief boolean flag for if we have a complete 25 byte packet from transmitter
     volatile bool packet_ready = false;
 
+    /// @brief Snapshot of the most recent packet, copied out of active_buffer with interrupts disabled so the DMA
+    /// ISR cannot swap buffers mid-read. Parsing and printing only ever touch this copy.
+    uint8_t last_frame[ET16S_PACKET_SIZE] = {0};
+
     /// @brief DMA channel object
     DMAChannel rx_dma;
 
