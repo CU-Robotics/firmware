@@ -149,14 +149,14 @@ template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), 
 /// @param value Value to write
 template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), class Buf>
     requires detail::ValidWidth<T, Bytes>
-constexpr void store_le(Buf &buf, std::type_identity_t<T> value) {
+constexpr void store_le(Buf &buf, T value) {
     detail::store<T, Offset, Bytes, false>(buf, value);
 }
 
 /// @brief Write value big-endian into buf[Offset .. Offset + Bytes). See store_le.
 template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), class Buf>
     requires detail::ValidWidth<T, Bytes>
-constexpr void store_be(Buf &buf, std::type_identity_t<T> value) {
+constexpr void store_be(Buf &buf, T value) {
     detail::store<T, Offset, Bytes, true>(buf, value);
 }
 
