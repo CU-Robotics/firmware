@@ -33,9 +33,11 @@ using same_size_uint = std::conditional_t<
     std::conditional_t<sizeof(T) == 2, uint16_t, std::conditional_t<sizeof(T) == 4, uint32_t, uint64_t>>>;
 
 /// @brief Types that can be loaded from or stored to bytes: trivially copyable and 1, 2, 4 or 8 bytes wide.
+/// @note bool is excluded: loading a wire byte other than 0 or 1 into a bool is undefined behavior. Load a uint8_t
+/// and compare it instead.
 template <class T>
-concept Codable =
-    std::is_trivially_copyable_v<T> && (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8);
+concept Codable = std::is_trivially_copyable_v<T> && !std::is_same_v<std::remove_cv_t<T>, bool> &&
+                  (sizeof(T) == 1 || sizeof(T) == 2 || sizeof(T) == 4 || sizeof(T) == 8);
 
 /// @brief Fewer bytes than sizeof(T) is only allowed for integers (e.g. 24-bit or 56-bit fields).
 template <class T, std::size_t Bytes>
@@ -44,7 +46,15 @@ concept ValidWidth = Bytes >= 1 && Bytes <= sizeof(T) && (Bytes == sizeof(T) || 
 /// @brief Compile-time size of a buffer (C array, std::array or fixed-extent std::span).
 template <class Buf> constexpr std::size_t extent_of = decltype(std::span(std::declval<Buf &>()))::extent;
 
+/// @brief Element type of a buffer, without const/volatile.
+template <class Buf>
+using element_of = std::remove_cv_t<typename decltype(std::span(std::declval<Buf &>()))::element_type>;
+
 template <class T, std::size_t Offset, std::size_t Bytes, class Buf> consteval void check_bounds() {
+    // Offset and the bounds check count elements, and the compile-time path converts each element as one byte, so
+    // anything other than unsigned bytes (e.g. signed char, uint32_t) would silently decode differently.
+    static_assert(std::is_same_v<element_of<Buf>, uint8_t> || std::is_same_v<element_of<Buf>, unsigned char>,
+                  "bytes:: needs a buffer of uint8_t (or unsigned char)");
     static_assert(extent_of<Buf> != std::dynamic_extent,
                   "bytes:: needs a buffer with a compile-time size (C array, std::array or std::span<T, N>)");
     static_assert(Offset + Bytes <= extent_of<Buf>, "bytes:: access runs past the end of the buffer");
@@ -117,7 +127,8 @@ constexpr void store(Buf &buf, T value) {
 } // namespace detail
 
 /// @brief Read a little-endian value from buf[Offset .. Offset + Bytes).
-/// @tparam T Type to read (integer, float, double or another trivially copyable 1/2/4/8-byte type)
+/// @tparam T Type to read (integer, float, double or another trivially copyable 1/2/4/8-byte type, not bool).
+/// Enums are copied bit for bit: the value is not checked against the enum's listed values.
 /// @tparam Offset Byte offset of the value in buf
 /// @tparam Bytes Number of bytes to read; less than sizeof(T) only for integers, and signed ones are sign-extended
 /// @param buf Buffer with a compile-time size
@@ -135,7 +146,7 @@ template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), 
 }
 
 /// @brief Write value little-endian into buf[Offset .. Offset + Bytes).
-/// @tparam T Type to write (integer, float, double or another trivially copyable 1/2/4/8-byte type)
+/// @tparam T Type to write (integer, float, double or another trivially copyable 1/2/4/8-byte type, not bool)
 /// @tparam Offset Byte offset of the value in buf
 /// @tparam Bytes Number of bytes to write; less than sizeof(T) only for integers, and writes the low bytes
 /// @param buf Buffer with a compile-time size
