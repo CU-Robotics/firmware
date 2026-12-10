@@ -1,6 +1,7 @@
 #include "rev_encoder.hpp"
 #include "comms/data/rev_encoder_data.hpp"
 #include "comms/data/sendable.hpp"
+#include "utils/math_constants.hpp"
 #include <cmath>
 
 void RevEncoder::init() {
@@ -25,7 +26,7 @@ void RevEncoder::read() {
     if (freq.available()) {
         int frequency = round(this->freq.countToNanoseconds(this->freq.read()) / 1000);
         this->ticks = frequency % 1024;
-        this->radians = (((float)this->ticks) / 1024.0) * M_PI * 2;
+        this->radians = ((float)this->ticks / 1024.0f) * TWO_PI_F;
     }
 
     comms_data.radians = this->radians;

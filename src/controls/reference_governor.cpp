@@ -29,7 +29,7 @@ void Governor::hold_position(Cfg::StateName state_name, float position) {
 }
 
 const RobotStateArray &Governor::step_reference_array(const RobotStateArray &ungoverned_reference_array) {
-    float threshold = 0.0005;
+    float threshold = 0.0005f;
     float dt = governor_timer.delta();
 
     if (count == 0) {
@@ -53,16 +53,16 @@ const RobotStateArray &Governor::step_reference_array(const RobotStateArray &ung
             else if (error.get_position() < -threshold)
                 reference.set_acceleration(reference.config().reference_limits.acceleration.min);
             else {
-                reference.set_acceleration(0.0);
+                reference.set_acceleration(0.0f);
                 reference.set_velocity(ungoverned_reference.get_velocity());
             }
 
             if (reference.get_acceleration() != 0) {
                 if (error.get_position() > 0) {
                     // check how far it will travel when braking
-                    float dist_to_deccel =
-                        (pow(ungoverned_reference.get_velocity(), 2) - pow(reference.get_velocity(), 2)) /
-                        (2 * (reference.config().reference_limits.acceleration.min));
+                    float dist_to_deccel = (ungoverned_reference.get_velocity() * ungoverned_reference.get_velocity() -
+                                            reference.get_velocity() * reference.get_velocity()) /
+                                           (2 * (reference.config().reference_limits.acceleration.min));
 
                     // if the minimum stopping distance is greater than the remaining distance start braking
                     if (dist_to_deccel > error.get_position()) {
@@ -73,9 +73,9 @@ const RobotStateArray &Governor::step_reference_array(const RobotStateArray &ung
                     }
                 } else {
                     // check how far it will travel when braking
-                    float dist_to_deccel =
-                        (pow(ungoverned_reference.get_velocity(), 2) - pow(reference.get_velocity(), 2)) /
-                        (2 * (reference.config().reference_limits.acceleration.max));
+                    float dist_to_deccel = (ungoverned_reference.get_velocity() * ungoverned_reference.get_velocity() -
+                                            reference.get_velocity() * reference.get_velocity()) /
+                                           (2 * (reference.config().reference_limits.acceleration.max));
 
                     // if the minimum stopping distance is greater than the remaining distance start braking
                     if (dist_to_deccel < error.get_position()) {

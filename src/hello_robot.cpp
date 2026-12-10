@@ -1,4 +1,5 @@
 #include "hello_robot.hpp"
+#include "utils/math_constants.hpp"
 #include <wiring.h>
 
 #ifdef PROFILER
@@ -326,8 +327,8 @@ void HelloRobot::apply_fast_mode() {
         float stick_angle = atan2f(chassis_vel_y, chassis_vel_x);
 
         // Find the nearest 45 degree diagonal to our current heading
-        constexpr float pi_over_4 = PI / 4.0f;
-        constexpr float pi_over_2 = PI / 2.0f;
+        constexpr float pi_over_4 = PI_F / 4.0f;
+        constexpr float pi_over_2 = HALF_PI_F;
 
         float offset = current_angle - stick_angle;
         float snapped_offset = roundf((offset - pi_over_4) / pi_over_2) * pi_over_2 + pi_over_4;
@@ -336,10 +337,10 @@ void HelloRobot::apply_fast_mode() {
 
         // Shortest path to the target diagonal
         float error = target_angle - current_angle;
-        while (error > PI)
-            error -= TWO_PI;
-        while (error < -PI)
-            error += TWO_PI;
+        while (error > PI_F)
+            error -= TWO_PI_F;
+        while (error < -PI_F)
+            error += TWO_PI_F;
         // P controller
         constexpr float kp = 5.0f;
         float auto_spin_vel = error * kp;

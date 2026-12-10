@@ -1,4 +1,5 @@
 #include "MG8016EI6.hpp"
+#include "utils/math_constants.hpp"
 #include "utils/system_log.hpp"
 
 void MG8016EI6::init() { write_motor_on(); }
@@ -51,7 +52,7 @@ int MG8016EI6::read(CAN_message_t &msg) {
         // speed is given in 1dps/LSB
         // need to conver this to rad/s
         int16_t speed_dps = (int16_t)((msg.buf[5] << 8) | msg.buf[4]);
-        float speed_rad = speed_dps * (PI / 180);
+        float speed_rad = speed_dps * DEG_TO_RAD_F;
         m_state.speed = speed_rad;
         m_state.position = (uint16_t)((msg.buf[7] << 8) | msg.buf[6]);
         break;
@@ -171,7 +172,7 @@ void MG8016EI6::write_motor_speed(float speed) {
     // convert given speed in rad/s to 0.01dps/LSB
 
     // convert from rad/s to dps
-    speed *= (180 / PI);
+    speed *= RAD_TO_DEG_F;
 
     // convert from dps to 0.01dps
     speed *= 100;
@@ -194,7 +195,7 @@ void MG8016EI6::write_motor_angle(float angle, float speed_limit) {
     // convert given angle in rad to 0.01deg/LSB
 
     // convert from rad to deg
-    angle *= (180 / PI);
+    angle *= RAD_TO_DEG_F;
 
     // convert from deg to 0.01deg
     angle *= 100;
@@ -209,7 +210,7 @@ void MG8016EI6::write_motor_angle(float angle, float speed_limit) {
 
     // convert speed_limit from rad/s to 1dps/LSB
     // convert from rad/s to dps
-    speed_limit *= (180 / PI);
+    speed_limit *= RAD_TO_DEG_F;
 
     // convert from dps to 1dps
     speed_limit *= 1;
