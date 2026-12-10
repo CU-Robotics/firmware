@@ -109,10 +109,8 @@ PROJECT_CPPFLAGS := $(INCLUDE_FLAGS) $(PROJECT_DEFINES)
 PROJECT_CFLAGS := $(COMMON_COMPILE_FLAGS)
 PROJECT_CXXFLAGS := $(COMMON_COMPILE_FLAGS) $(CXX_LANGUAGE_FLAGS) $(CXX_WARNING_FLAGS)
 
-# Extra warnings for our own code only, not libraries/ or teensy4/.
-# -Wdouble-promotion: float math that silently runs in double (e.g. Teensy's PI
-# is a double literal). Not an error yet: every float passed to printf-style
-# varargs is promoted too, so the remaining warnings are mostly %f arguments.
+# Warnings for src/ only. -Wdouble-promotion catches float math that runs in
+# double. It stays a warning because printf's %f arguments always trigger it.
 SRC_CXX_WARNING_FLAGS := -Wdouble-promotion -Wno-error=double-promotion
 $(SRC_OBJS): PROJECT_CXXFLAGS += $(SRC_CXX_WARNING_FLAGS)
 
