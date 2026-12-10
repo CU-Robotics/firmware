@@ -137,6 +137,7 @@ constexpr void store(Buf &buf, T value) {
 /// @tparam Offset Byte offset of the value in buf
 /// @tparam Bytes Number of bytes to read; less than sizeof(T) only for integers, and signed ones are sign-extended
 /// @param buf Buffer with a compile-time size
+/// @return The decoded value
 template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), class Buf>
     requires detail::ValidWidth<T, Bytes>
 [[nodiscard]] constexpr T load_le(const Buf &buf) {
@@ -144,6 +145,11 @@ template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), 
 }
 
 /// @brief Read a big-endian value from buf[Offset .. Offset + Bytes). See load_le.
+/// @tparam T Type to read
+/// @tparam Offset Byte offset of the value in buf
+/// @tparam Bytes Number of bytes to read
+/// @param buf Buffer with a compile-time size
+/// @return The decoded value
 template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), class Buf>
     requires detail::ValidWidth<T, Bytes>
 [[nodiscard]] constexpr T load_be(const Buf &buf) {
@@ -163,6 +169,11 @@ constexpr void store_le(Buf &buf, T value) {
 }
 
 /// @brief Write value big-endian into buf[Offset .. Offset + Bytes). See store_le.
+/// @tparam T Type to write
+/// @tparam Offset Byte offset of the value in buf
+/// @tparam Bytes Number of bytes to write
+/// @param buf Buffer with a compile-time size
+/// @param value Value to write
 template <detail::Codable T, std::size_t Offset, std::size_t Bytes = sizeof(T), class Buf>
     requires detail::ValidWidth<T, Bytes>
 constexpr void store_be(Buf &buf, T value) {
