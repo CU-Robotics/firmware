@@ -1,5 +1,8 @@
 #pragma once
 #include "motor.hpp"
+
+#include <span>
+
 // GIM3505
 constexpr float GIM3505_TORQUE_CONSTANT = 0.52f; // Nm/A
 constexpr float GIM3505_GEAR_RATIO = 8.0f;       // 8:1
@@ -126,11 +129,11 @@ class GIM : public Motor {
 
     /// @brief Creates a command to reset the motor's configuration
     /// @param buf Output buffer to write command to
-    void create_cmd_reset_configuration(uint8_t buf[8]);
+    void create_cmd_reset_configuration(std::span<uint8_t, 8> buf);
 
     /// @brief Creates a command to refresh the motor's configuration
     /// @param buf Output buffer to write command to
-    void create_cmd_refresh_configuration(uint8_t buf[8]);
+    void create_cmd_refresh_configuration(std::span<uint8_t, 8> buf);
 
     /// @brief Creates a command to modify the configuration
     /// @param buf Output buffer to write command to
@@ -139,82 +142,82 @@ class GIM : public Motor {
     /// @param conf_id 1 byte specifying which configuration to modify. these are found on page number 7 of
     /// https://14180476.s21i.faiusr.com/61/ABUIABA9GAAgqPvVqgYo-uLA7Ac.pdf?v=1708485774
     /// @param data 4 bytes of data to write to the configuration.
-    void create_cmd_modify_configuration(uint8_t buf[8], uint8_t conf_type, uint8_t conf_id, uint32_t data);
+    void create_cmd_modify_configuration(std::span<uint8_t, 8> buf, uint8_t conf_type, uint8_t conf_id, uint32_t data);
 
     /// @brief Creates a command to retrieve the motor's configuration
     /// @param buf Output buffer to write command to
     /// @param conf_type 1 byte. 0x00 indicates data is a 32-bit signed INTEGER. 0x01 indicates that data is a 32-bit
     /// signed FLOAT.
     /// @param conf_id 1 byte specifying which configuration to retrieve.
-    void create_cmd_retrieve_configuration(uint8_t buf[8], uint8_t conf_type, uint8_t conf_id);
+    void create_cmd_retrieve_configuration(std::span<uint8_t, 8> buf, uint8_t conf_type, uint8_t conf_id);
 
     /// @brief Creates a command to start the motor
     /// @param buf Output buffer to write command to
-    void create_cmd_start_motor(uint8_t buf[8]);
+    void create_cmd_start_motor(std::span<uint8_t, 8> buf);
 
     /// @brief Creates a command to stop the motor
     /// @param buf Output buffer to write command to
-    void create_cmd_stop_motor(uint8_t buf[8]);
+    void create_cmd_stop_motor(std::span<uint8_t, 8> buf);
 
     /// @brief Create a torque control command
     /// @param buf Output buffer to write command to
     /// @param torque Torque in unit of Nm
     /// @param duration Torque control execution time in ms.
-    void create_cmd_torque_control(uint8_t buf[8], float torque, uint32_t duration);
+    void create_cmd_torque_control(std::span<uint8_t, 8> buf, float torque, uint32_t duration);
 
     /// @brief Create a speed control command
     /// @param buf Output buffer to write command to
     /// @param speed Speed in unit of RPM.
     /// @param duration Speed control execution time in ms.
-    void create_cmd_speed_control(uint8_t buf[8], float speed, uint32_t duration);
+    void create_cmd_speed_control(std::span<uint8_t, 8> buf, float speed, uint32_t duration);
 
     /// @brief Create a position control command
     /// @param buf Output buffer to write command to
     /// @param position Target position in unit of RAD
     /// @param duration Position control execution time in ms.
-    void create_cmd_position_control(uint8_t buf[8], float position, uint32_t duration);
+    void create_cmd_position_control(std::span<uint8_t, 8> buf, float position, uint32_t duration);
 
     /// @brief Create a stop control command
     /// @param buf Output buffer to write command to
-    void create_cmd_stop_control(uint8_t buf[8]);
+    void create_cmd_stop_control(std::span<uint8_t, 8> buf);
 
     /// @brief Create a modify parameter command
     /// @param buf Output buffer to write command to
     /// @param param_id 1 byte parameter id to modify (i.e. 0x00, 0x01, ...)
     /// @param data 4 bytes of data to write to the parameter
-    void create_cmd_modify_parameter(uint8_t buf[8], uint8_t param_id, uint32_t data);
+    void create_cmd_modify_parameter(std::span<uint8_t, 8> buf, uint8_t param_id, uint32_t data);
 
     /// @brief Create a retrieve parameter command
     /// @param buf Output buffer to write command to
     /// @param param_id 1 byte parameter id to retrieve (i.e. 0x00, 0x01, ...)
-    void create_cmd_retrieve_parameter(uint8_t buf[8], uint8_t param_id);
+    void create_cmd_retrieve_parameter(std::span<uint8_t, 8> buf, uint8_t param_id);
 
     /// @brief Create a get version command
     /// @param buf Output buffer to write command to
-    void create_cmd_get_version(uint8_t buf[8]);
+    void create_cmd_get_version(std::span<uint8_t, 8> buf);
 
     /// @brief Create a get fault command
     /// @param buf Output buffer to write command to
-    void create_cmd_get_fault(uint8_t buf[8]);
+    void create_cmd_get_fault(std::span<uint8_t, 8> buf);
 
     /// @brief Create an acknowledge fault command
     /// @param buf Output buffer to write command to
-    void create_cmd_acknowledge_fault(uint8_t buf[8]);
+    void create_cmd_acknowledge_fault(std::span<uint8_t, 8> buf);
 
     /// @brief Create a retrieve indicator command
     /// @param buf Output buffer to write command to
     /// @param indicator_id 1 byte indicator id to retrieve (i.e. 0x00, 0x01, ...)
-    void create_cmd_retrieve_indicator(uint8_t buf[8], uint8_t indicator_id);
+    void create_cmd_retrieve_indicator(std::span<uint8_t, 8> buf, uint8_t indicator_id);
 
     /// @brief Create a calibration command
     /// @param buf Output buffer to write command to
     /// @param calibration_type 1 byte calibration type, 0x00 phase order calibration, 0x01 encoder calibration
-    void create_cmd_calibration(uint8_t buf[8], uint8_t calibration_type);
+    void create_cmd_calibration(std::span<uint8_t, 8> buf, uint8_t calibration_type);
 
     /// @brief Create an update firmware command
     /// @param buf Output buffer to write command to
     /// @param indicator_id the documentation doesn't say what this is for. niche command anyways.
-    void create_cmd_update_firmware(uint8_t buf[8], uint8_t indicator_id);
+    void create_cmd_update_firmware(std::span<uint8_t, 8> buf, uint8_t indicator_id);
 
     // Command byte definitions:
 

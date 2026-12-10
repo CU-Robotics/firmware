@@ -3,6 +3,8 @@
 #include "comms/data/comms_ref_data.hpp"
 #include <Arduino.h>
 
+#include "utils/bytes.hpp"
+
 /// @brief Maximum supported Ref System frame data length.
 /// @note Command ID 0x0301 is the largest packet that we use (118 bytes).
 constexpr uint16_t REF_MAX_DATA_SIZE = 118;
@@ -199,23 +201,8 @@ struct GameStatus {
         memcpy(raw, data.data, packet_size);
         competition_type = data[0] & 0x0F;
         current_stage = (data[0] >> 4) & 0x0F;
-        round_time_remaining = (data[2] << 8) | data[1];
-        unix_time = 0;
-        unix_time |= data[10];
-        unix_time <<= 8;
-        unix_time |= data[9];
-        unix_time <<= 8;
-        unix_time |= data[8];
-        unix_time <<= 8;
-        unix_time |= data[7];
-        unix_time <<= 8;
-        unix_time |= data[6];
-        unix_time <<= 8;
-        unix_time |= data[5];
-        unix_time <<= 8;
-        unix_time |= data[4];
-        unix_time <<= 8;
-        unix_time |= data[3];
+        round_time_remaining = bytes::load_le<uint16_t, 1>(data.data);
+        unix_time = bytes::load_le<uint64_t, 3>(data.data);
     }
 
     /// @brief Converts this GameStatus struct to a GameStatusData struct for comms transmission
@@ -312,14 +299,14 @@ struct GameRobotHP {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        hero_health = (data[1] << 8) | data[0];
-        engineer_health = (data[3] << 8) | data[2];
-        standard_3_health = (data[5] << 8) | data[4];
-        standard_4_health = (data[7] << 8) | data[6];
-        sentry_health = (data[11] << 8) | data[10];
-        reserved = (data[9] << 8) | data[8];
-        outpost_health = (data[13] << 8) | data[12];
-        base_health = (data[15] << 8) | data[14];
+        hero_health = bytes::load_le<uint16_t, 0>(data.data);
+        engineer_health = bytes::load_le<uint16_t, 2>(data.data);
+        standard_3_health = bytes::load_le<uint16_t, 4>(data.data);
+        standard_4_health = bytes::load_le<uint16_t, 6>(data.data);
+        sentry_health = bytes::load_le<uint16_t, 10>(data.data);
+        reserved = bytes::load_le<uint16_t, 8>(data.data);
+        outpost_health = bytes::load_le<uint16_t, 12>(data.data);
+        base_health = bytes::load_le<uint16_t, 14>(data.data);
     }
 
     /// @brief Converts this GameRobotHP struct to a RobotHealthData struct for comms transmission
@@ -458,7 +445,7 @@ struct DartStatus {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
         time_remaining = data[0];
-        uint16_t dart_info = (data[2] << 8) | data[1];
+        uint16_t dart_info = bytes::load_le<uint16_t, 1>(data.data);
         target_last_hit = dart_info & 0x07;
         num_recent_hits = (dart_info >> 3) & 0x07;
         current_target = (dart_info >> 6) & 0x07;
@@ -519,11 +506,11 @@ struct RobotPerformance {
         memcpy(raw, data.data, packet_size);
         robot_ID = data[0];
         robot_level = data[1];
-        current_HP = (data[3] << 8) | data[2];
-        max_HP = (data[5] << 8) | data[4];
-        barrel_cooling_rate = (data[7] << 8) | data[6];
-        barrel_heat_limit = (data[9] << 8) | data[8];
-        chassis_power_limit = (data[11] << 8) | data[10];
+        current_HP = bytes::load_le<uint16_t, 2>(data.data);
+        max_HP = bytes::load_le<uint16_t, 4>(data.data);
+        barrel_cooling_rate = bytes::load_le<uint16_t, 6>(data.data);
+        barrel_heat_limit = bytes::load_le<uint16_t, 8>(data.data);
+        chassis_power_limit = bytes::load_le<uint16_t, 10>(data.data);
         gimbal_power_active = data[12] & 0x01;
         chassis_power_active = (data[12] >> 1) & 0x01;
         shooter_power_active = (data[12] >> 2) & 0x01;
@@ -586,16 +573,14 @@ struct RobotPowerHeat {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        reserved_1 = (data[1] << 8) | data[0];
-        reserved_2 = (data[3] << 8) | data[2];
+        reserved_1 = bytes::load_le<uint16_t, 0>(data.data);
+        reserved_2 = bytes::load_le<uint16_t, 2>(data.data);
 
-        uint32_t reserved_3_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) |
-                                  (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
-        memcpy(&reserved_3, &reserved_3_raw, sizeof(reserved_3));
+        reserved_3 = bytes::load_le<float, 4>(data.data);
 
-        buffer_energy = (data[9] << 8) | data[8];
-        barrel_heat_17mm = (data[11] << 8) | data[10];
-        barrel_heat_42mm = (data[13] << 8) | data[12];
+        buffer_energy = bytes::load_le<uint16_t, 8>(data.data);
+        barrel_heat_17mm = bytes::load_le<uint16_t, 10>(data.data);
+        barrel_heat_42mm = bytes::load_le<uint16_t, 12>(data.data);
     }
 
     /// @brief Converts this RobotPowerHeat struct to a RobotPowerHeatData struct for comms transmission
@@ -640,15 +625,9 @@ struct RobotPosition {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
 
-        uint32_t x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
-                         (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
-        memcpy(&x, &x_raw, sizeof(x));
-        uint32_t y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) |
-                         (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
-        memcpy(&y, &y_raw, sizeof(y));
-        uint32_t angle_raw = (static_cast<uint32_t>(data[11]) << 24) | (static_cast<uint32_t>(data[10]) << 16) |
-                             (static_cast<uint32_t>(data[9]) << 8) | static_cast<uint32_t>(data[8]);
-        memcpy(&angle, &angle_raw, sizeof(angle));
+        x = bytes::load_le<float, 0>(data.data);
+        y = bytes::load_le<float, 4>(data.data);
+        angle = bytes::load_le<float, 8>(data.data);
     }
 };
 
@@ -693,10 +672,10 @@ struct RobotBuff {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
         hp_recovery = data[0];
-        heat_cooling = (data[2] << 8) | data[1];
+        heat_cooling = bytes::load_le<uint16_t, 1>(data.data);
         defence = data[3];
         negative_defence = data[4];
-        attack = (data[6] << 8) | data[5];
+        attack = bytes::load_le<uint16_t, 5>(data.data);
         remaining_energy = data[7];
     }
 };
@@ -783,9 +762,7 @@ struct LaunchingStatus {
         projectile_type = data[0];
         launching_mechanism = data[1];
         launching_frequency = data[2];
-        uint32_t initial_speed_raw = (static_cast<uint32_t>(data[6]) << 24) | (static_cast<uint32_t>(data[5]) << 16) |
-                                     (static_cast<uint32_t>(data[4]) << 8) | static_cast<uint32_t>(data[3]);
-        memcpy(&initial_speed, &initial_speed_raw, sizeof(initial_speed));
+        initial_speed = bytes::load_le<float, 3>(data.data);
     }
 
     /// @brief Converts this LaunchingStatus struct to a LaunchingStatusData struct for comms transmission
@@ -833,10 +810,10 @@ struct ProjectileAllowance {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        num_17mm = (data[1] << 8) | data[0];
-        num_42mm = (data[3] << 8) | data[2];
-        num_gold = (data[5] << 8) | data[4];
-        num_17mm_fortress = (data[7] << 8) | data[6];
+        num_17mm = bytes::load_le<uint16_t, 0>(data.data);
+        num_42mm = bytes::load_le<uint16_t, 2>(data.data);
+        num_gold = bytes::load_le<uint16_t, 4>(data.data);
+        num_17mm_fortress = bytes::load_le<uint16_t, 6>(data.data);
     }
 
     /// @brief Converts this ProjectileAllowance struct to a ProjectileAllowanceData struct for comms transmission
@@ -950,8 +927,7 @@ struct RFIDStatus {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        uint32_t rfid_status = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
-                               (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
+        uint32_t rfid_status = bytes::load_le<uint32_t, 0>(data.data);
         our_base_buff_point = rfid_status & 0x01;
         our_central_elevated_ground = (rfid_status >> 1) & 0x01;
         their_central_elevated_ground = (rfid_status >> 2) & 0x01;
@@ -1032,8 +1008,8 @@ struct DartCommand {
         memcpy(raw, data.data, packet_size);
         status = data[0];
         reserved = data[1];
-        time_remaining_on_target_change = (data[3] << 8) | data[2];
-        time_remaining_on_launch_confirm = (data[5] << 8) | data[4];
+        time_remaining_on_target_change = bytes::load_le<uint16_t, 2>(data.data);
+        time_remaining_on_launch_confirm = bytes::load_le<uint16_t, 4>(data.data);
     }
 };
 
@@ -1089,36 +1065,16 @@ struct GroundRobotPositions {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
 
-        uint32_t hero_x_raw = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
-                              (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
-        memcpy(&hero_x, &hero_x_raw, sizeof(hero_x));
-        uint32_t hero_y_raw = (static_cast<uint32_t>(data[7]) << 24) | (static_cast<uint32_t>(data[6]) << 16) |
-                              (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
-        memcpy(&hero_y, &hero_y_raw, sizeof(hero_y));
-        uint32_t engineer_x_raw = (static_cast<uint32_t>(data[11]) << 24) | (static_cast<uint32_t>(data[10]) << 16) |
-                                  (static_cast<uint32_t>(data[9]) << 8) | static_cast<uint32_t>(data[8]);
-        memcpy(&engineer_x, &engineer_x_raw, sizeof(engineer_x));
-        uint32_t engineer_y_raw = (static_cast<uint32_t>(data[15]) << 24) | (static_cast<uint32_t>(data[14]) << 16) |
-                                  (static_cast<uint32_t>(data[13]) << 8) | static_cast<uint32_t>(data[12]);
-        memcpy(&engineer_y, &engineer_y_raw, sizeof(engineer_y));
-        uint32_t standard_3_x_raw = (static_cast<uint32_t>(data[19]) << 24) | (static_cast<uint32_t>(data[18]) << 16) |
-                                    (static_cast<uint32_t>(data[17]) << 8) | static_cast<uint32_t>(data[16]);
-        memcpy(&standard_3_x, &standard_3_x_raw, sizeof(standard_3_x));
-        uint32_t standard_3_y_raw = (static_cast<uint32_t>(data[23]) << 24) | (static_cast<uint32_t>(data[22]) << 16) |
-                                    (static_cast<uint32_t>(data[21]) << 8) | static_cast<uint32_t>(data[20]);
-        memcpy(&standard_3_y, &standard_3_y_raw, sizeof(standard_3_y));
-        uint32_t standard_4_x_raw = (static_cast<uint32_t>(data[27]) << 24) | (static_cast<uint32_t>(data[26]) << 16) |
-                                    (static_cast<uint32_t>(data[25]) << 8) | static_cast<uint32_t>(data[24]);
-        memcpy(&standard_4_x, &standard_4_x_raw, sizeof(standard_4_x));
-        uint32_t standard_4_y_raw = (static_cast<uint32_t>(data[31]) << 24) | (static_cast<uint32_t>(data[30]) << 16) |
-                                    (static_cast<uint32_t>(data[29]) << 8) | static_cast<uint32_t>(data[28]);
-        memcpy(&standard_4_y, &standard_4_y_raw, sizeof(standard_4_y));
-        uint32_t reserved_1_raw = (static_cast<uint32_t>(data[35]) << 24) | (static_cast<uint32_t>(data[34]) << 16) |
-                                  (static_cast<uint32_t>(data[33]) << 8) | static_cast<uint32_t>(data[32]);
-        memcpy(&reserved_1, &reserved_1_raw, sizeof(reserved_1));
-        uint32_t reserved_2_raw = (static_cast<uint32_t>(data[39]) << 24) | (static_cast<uint32_t>(data[38]) << 16) |
-                                  (static_cast<uint32_t>(data[37]) << 8) | static_cast<uint32_t>(data[36]);
-        memcpy(&reserved_2, &reserved_2_raw, sizeof(reserved_2));
+        hero_x = bytes::load_le<float, 0>(data.data);
+        hero_y = bytes::load_le<float, 4>(data.data);
+        engineer_x = bytes::load_le<float, 8>(data.data);
+        engineer_y = bytes::load_le<float, 12>(data.data);
+        standard_3_x = bytes::load_le<float, 16>(data.data);
+        standard_3_y = bytes::load_le<float, 20>(data.data);
+        standard_4_x = bytes::load_le<float, 24>(data.data);
+        standard_4_y = bytes::load_le<float, 28>(data.data);
+        reserved_1 = bytes::load_le<float, 32>(data.data);
+        reserved_2 = bytes::load_le<float, 36>(data.data);
     }
 };
 
@@ -1181,7 +1137,7 @@ struct RadarProgress {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        uint16_t tracking_progress = (data[1] << 8) | data[0];
+        uint16_t tracking_progress = bytes::load_le<uint16_t, 0>(data.data);
         opponent_hero = tracking_progress & 0x01;
         opponent_engineer = (tracking_progress >> 1) & 0x01;
         opponent_standard_3 = (tracking_progress >> 2) & 0x01;
@@ -1225,9 +1181,8 @@ struct SentryDecision {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        sentry_info = (static_cast<uint32_t>(data[3]) << 24) | (static_cast<uint32_t>(data[2]) << 16) |
-                      (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
-        sentry_info_2 = (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
+        sentry_info = bytes::load_le<uint32_t, 0>(data.data);
+        sentry_info_2 = bytes::load_le<uint16_t, 4>(data.data);
     }
 };
 
@@ -1312,9 +1267,9 @@ struct RobotInteraction {
     void set_data(Frame &frame) {
         size = frame.header.data_length - header_size;
 
-        content_id = (frame.data.data[1] << 8) | frame.data.data[0];
-        sender_id = (frame.data.data[3] << 8) | frame.data.data[2];
-        receiver_id = (frame.data.data[5] << 8) | frame.data.data[4];
+        content_id = bytes::load_le<uint16_t, 0>(frame.data.data);
+        sender_id = bytes::load_le<uint16_t, 2>(frame.data.data);
+        receiver_id = bytes::load_le<uint16_t, 4>(frame.data.data);
 
         for (int i = 0; i < size; i++) {
             data[i] = frame.data.data[i + header_size];
@@ -1396,17 +1351,11 @@ struct SmallMapCommand {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        uint32_t target_position_x_raw = (static_cast<uint32_t>(data[3]) << 24) |
-                                         (static_cast<uint32_t>(data[2]) << 16) |
-                                         (static_cast<uint32_t>(data[1]) << 8) | static_cast<uint32_t>(data[0]);
-        memcpy(&target_position_x, &target_position_x_raw, sizeof(target_position_x));
-        uint32_t target_position_y_raw = (static_cast<uint32_t>(data[7]) << 24) |
-                                         (static_cast<uint32_t>(data[6]) << 16) |
-                                         (static_cast<uint32_t>(data[5]) << 8) | static_cast<uint32_t>(data[4]);
-        memcpy(&target_position_y, &target_position_y_raw, sizeof(target_position_y));
+        target_position_x = bytes::load_le<float, 0>(data.data);
+        target_position_y = bytes::load_le<float, 4>(data.data);
         cmd_keyboard = data[8];
         target_robot_id = data[9];
-        cmd_source = (data[11] << 8) | data[10];
+        cmd_source = bytes::load_le<uint16_t, 10>(data.data);
     }
 };
 
@@ -1503,30 +1452,30 @@ struct SmallMapRadarPosition {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        opponent_hero_x = (data[1] << 8) | data[0];
-        opponent_hero_y = (data[3] << 8) | data[2];
-        opponent_engineer_x = (data[5] << 8) | data[4];
-        opponent_engineer_y = (data[7] << 8) | data[6];
-        opponent_standard_3_x = (data[9] << 8) | data[8];
-        opponent_standard_3_y = (data[11] << 8) | data[10];
-        opponent_standard_4_x = (data[13] << 8) | data[12];
-        opponent_standard_4_y = (data[15] << 8) | data[14];
-        opponent_drone_x = (data[17] << 8) | data[16];
-        opponent_drone_y = (data[19] << 8) | data[18];
-        opponent_sentry_x = (data[21] << 8) | data[20];
-        opponent_sentry_y = (data[23] << 8) | data[22];
-        own_hero_x = (data[25] << 8) | data[24];
-        own_hero_y = (data[27] << 8) | data[26];
-        own_engineer_x = (data[29] << 8) | data[28];
-        own_engineer_y = (data[31] << 8) | data[30];
-        own_standard_3_x = (data[33] << 8) | data[32];
-        own_standard_3_y = (data[35] << 8) | data[34];
-        own_standard_4_x = (data[37] << 8) | data[36];
-        own_standard_4_y = (data[39] << 8) | data[38];
-        own_drone_x = (data[41] << 8) | data[40];
-        own_drone_y = (data[43] << 8) | data[42];
-        own_sentry_x = (data[45] << 8) | data[44];
-        own_sentry_y = (data[47] << 8) | data[46];
+        opponent_hero_x = bytes::load_le<uint16_t, 0>(data.data);
+        opponent_hero_y = bytes::load_le<uint16_t, 2>(data.data);
+        opponent_engineer_x = bytes::load_le<uint16_t, 4>(data.data);
+        opponent_engineer_y = bytes::load_le<uint16_t, 6>(data.data);
+        opponent_standard_3_x = bytes::load_le<uint16_t, 8>(data.data);
+        opponent_standard_3_y = bytes::load_le<uint16_t, 10>(data.data);
+        opponent_standard_4_x = bytes::load_le<uint16_t, 12>(data.data);
+        opponent_standard_4_y = bytes::load_le<uint16_t, 14>(data.data);
+        opponent_drone_x = bytes::load_le<uint16_t, 16>(data.data);
+        opponent_drone_y = bytes::load_le<uint16_t, 18>(data.data);
+        opponent_sentry_x = bytes::load_le<uint16_t, 20>(data.data);
+        opponent_sentry_y = bytes::load_le<uint16_t, 22>(data.data);
+        own_hero_x = bytes::load_le<uint16_t, 24>(data.data);
+        own_hero_y = bytes::load_le<uint16_t, 26>(data.data);
+        own_engineer_x = bytes::load_le<uint16_t, 28>(data.data);
+        own_engineer_y = bytes::load_le<uint16_t, 30>(data.data);
+        own_standard_3_x = bytes::load_le<uint16_t, 32>(data.data);
+        own_standard_3_y = bytes::load_le<uint16_t, 34>(data.data);
+        own_standard_4_x = bytes::load_le<uint16_t, 36>(data.data);
+        own_standard_4_y = bytes::load_le<uint16_t, 38>(data.data);
+        own_drone_x = bytes::load_le<uint16_t, 40>(data.data);
+        own_drone_y = bytes::load_le<uint16_t, 42>(data.data);
+        own_sentry_x = bytes::load_le<uint16_t, 44>(data.data);
+        own_sentry_y = bytes::load_le<uint16_t, 46>(data.data);
     }
 };
 
@@ -1576,13 +1525,13 @@ struct CustomControllerClient {
         memcpy(raw, data.data, packet_size);
         key_1 = data[0];
         key_2 = data[1];
-        uint16_t mouse_x_data = (data[3] << 8) | data[2];
-        uint16_t mouse_y_data = (data[5] << 8) | data[4];
+        uint16_t mouse_x_data = bytes::load_le<uint16_t, 2>(data.data);
+        uint16_t mouse_y_data = bytes::load_le<uint16_t, 4>(data.data);
         mouse_x = mouse_x_data & 0x0FFF;
         mouse_left = (mouse_x_data >> 12) & 0x0F;
         mouse_y = mouse_y_data & 0x0FFF;
         mouse_right = (mouse_y_data >> 12) & 0x0F;
-        reserved = (data[7] << 8) | data[6];
+        reserved = bytes::load_le<uint16_t, 6>(data.data);
     }
 };
 
@@ -1633,15 +1582,15 @@ struct SmallMapSentryCommand {
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
         command = data[0];
-        start_x = (data[2] << 8) | data[1];
-        start_y = (data[4] << 8) | data[3];
+        start_x = bytes::load_le<uint16_t, 1>(data.data);
+        start_y = bytes::load_le<uint16_t, 3>(data.data);
         for (uint8_t i = 0; i < 49; i++) {
             delta_x[i] = data[5 + i];
         }
         for (uint8_t i = 0; i < 49; i++) {
             delta_y[i] = data[54 + i];
         }
-        sender_ID = (data[104] << 8) | data[103];
+        sender_ID = bytes::load_le<uint16_t, 103>(data.data);
     }
 };
 
@@ -1678,8 +1627,8 @@ struct SmallMapRobotData {
     /// @param data FrameData object to extract data from
     void set_data(FrameData data) {
         memcpy(raw, data.data, packet_size);
-        sender_ID = (data[1] << 8) | data[0];
-        receiver_ID = (data[3] << 8) | data[2];
+        sender_ID = bytes::load_le<uint16_t, 0>(data.data);
+        receiver_ID = bytes::load_le<uint16_t, 2>(data.data);
         for (uint8_t i = 0; i < 30; i++) {
             this->data[i] = data[4 + i];
         }

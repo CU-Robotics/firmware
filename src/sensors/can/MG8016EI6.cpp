@@ -1,4 +1,5 @@
 #include "MG8016EI6.hpp"
+#include "utils/bytes.hpp"
 #include "utils/system_log.hpp"
 
 void MG8016EI6::init() { write_motor_on(); }
@@ -45,15 +46,15 @@ int MG8016EI6::read(CAN_message_t &msg) {
         m_state.temperature = msg.buf[1];
         // torque is given in the signed range [-2048, 2048] which corresponds to [-33A, 33A]
         // normalize this to [-1, 1]
-        int16_t raw_torque = (int16_t)((msg.buf[3] << 8) | msg.buf[2]);
+        int16_t raw_torque = bytes::load_le<int16_t, 2>(msg.buf);
         m_state.torque = (float)raw_torque / m_max_torque;
 
         // speed is given in 1dps/LSB
         // need to conver this to rad/s
-        int16_t speed_dps = (int16_t)((msg.buf[5] << 8) | msg.buf[4]);
+        int16_t speed_dps = bytes::load_le<int16_t, 4>(msg.buf);
         float speed_rad = speed_dps * (PI / 180);
         m_state.speed = speed_rad;
-        m_state.position = (uint16_t)((msg.buf[7] << 8) | msg.buf[6]);
+        m_state.position = bytes::load_le<uint16_t, 6>(msg.buf);
         break;
     }
     // commands that return special state
@@ -67,52 +68,36 @@ int MG8016EI6::read(CAN_message_t &msg) {
         break;
     }
     case CMD_READ_ACCELERATION: {
-        m_acceleration = (int32_t)((msg.buf[7] << 24) | (msg.buf[6] << 16) | (msg.buf[5] << 8) | msg.buf[4]);
+        m_acceleration = bytes::load_le<int32_t, 4>(msg.buf);
         break;
     }
     case CMD_READ_ENCODER: {
-        m_encoder = (uint16_t)((msg.buf[3] << 8) | msg.buf[2]);
-        m_encoder_raw = (uint16_t)((msg.buf[5] << 8) | msg.buf[4]);
-        m_encoder_offset = (uint16_t)((msg.buf[7] << 8) | msg.buf[6]);
+        m_encoder = bytes::load_le<uint16_t, 2>(msg.buf);
+        m_encoder_raw = bytes::load_le<uint16_t, 4>(msg.buf);
+        m_encoder_offset = bytes::load_le<uint16_t, 6>(msg.buf);
         break;
     }
     case CMD_READ_MULTI_ANGLE: {
-        // TODO: Does this work?
-
-        // directly assign the first 7 bytes from the msg buffer (skipping the command byte)
-        // direct assignment due to weirdness with bitshifts on values larger than the word size
-        for (int i = 0; i < 7; i++) {
-            *((uint8_t *)(&m_multi_motor_mode_angle) + i) = msg.buf[i + 1];
-        }
-
-        // sign extend the last byte if needed
-        // we do this because we're given a 7 byte signed value, but directly filling a 8 byte value
-        // would mess up it's value since the sign bit would not be preserved
-        // this essentially performs an arithmetic right shift in a defined way
-        if (msg.buf[7] & 0x80) {
-            *((uint8_t *)(&m_multi_motor_mode_angle) + 7) = 0xFF;
-        } else {
-            *((uint8_t *)(&m_multi_motor_mode_angle) + 7) = 0x00;
-        }
+        // 7-byte signed little-endian angle in buf[1..7], sign-extended to 64 bits
+        m_multi_motor_mode_angle = bytes::load_le<int64_t, 1, 7>(msg.buf);
 
         break;
     }
     case CMD_READ_ANGLE: {
-        m_single_motor_mode_angle =
-            (uint32_t)((msg.buf[7] << 24) | (msg.buf[6] << 16) | (msg.buf[5] << 8) | msg.buf[4]);
+        m_single_motor_mode_angle = bytes::load_le<uint32_t, 4>(msg.buf);
         break;
     }
     case CMD_READ_STATE_1:
     case CMD_CLEAR_ERROR: {
-        m_voltage = (uint16_t)((msg.buf[4] << 8) | msg.buf[3]);
+        m_voltage = bytes::load_le<uint16_t, 3>(msg.buf);
         m_error_state.under_voltage = !!(msg.buf[7] & 0x01);
         m_error_state.over_temperature = !!(msg.buf[7] & 0x08);
         break;
     }
     case CMD_READ_STATE_3: {
-        m_a_phase_current = (int16_t)((msg.buf[3] << 8) | msg.buf[2]);
-        m_b_phase_current = (int16_t)((msg.buf[5] << 8) | msg.buf[4]);
-        m_c_phase_current = (int16_t)((msg.buf[7] << 8) | msg.buf[6]);
+        m_a_phase_current = bytes::load_le<int16_t, 2>(msg.buf);
+        m_b_phase_current = bytes::load_le<int16_t, 4>(msg.buf);
+        m_c_phase_current = bytes::load_le<int16_t, 6>(msg.buf);
         break;
     }
     // commands that dont return anything
@@ -267,7 +252,7 @@ void MG8016EI6::write_motor_stop() {
 
 // Command creation functions
 
-void MG8016EI6::create_cmd_motor_off(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_motor_off(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_MOTOR_OFF;
     buf[1] = 0;
     buf[2] = 0;
@@ -278,7 +263,7 @@ void MG8016EI6::create_cmd_motor_off(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_motor_on(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_motor_on(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_MOTOR_ON;
     buf[1] = 0;
     buf[2] = 0;
@@ -289,7 +274,7 @@ void MG8016EI6::create_cmd_motor_on(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_motor_stop(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_motor_stop(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_MOTOR_STOP;
     buf[1] = 0;
     buf[2] = 0;
@@ -300,97 +285,73 @@ void MG8016EI6::create_cmd_motor_stop(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_torque_control(uint8_t buf[8], int16_t torque) {
+void MG8016EI6::create_cmd_torque_control(std::span<uint8_t, 8> buf, int16_t torque) {
     buf[0] = CMD_TORQUE_CONTROL;
     buf[1] = 0;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&torque) + 0); // low byte
-    buf[5] = *((uint8_t *)(&torque) + 1); // high byte
+    bytes::store_le<int16_t, 4>(buf, torque);
     buf[6] = 0;
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_speed_control(uint8_t buf[8], int32_t speed) {
+void MG8016EI6::create_cmd_speed_control(std::span<uint8_t, 8> buf, int32_t speed) {
     buf[0] = CMD_SPEED_CONTROL;
     buf[1] = 0;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&speed) + 0); // low byte
-    buf[5] = *((uint8_t *)(&speed) + 1);
-    buf[6] = *((uint8_t *)(&speed) + 2);
-    buf[7] = *((uint8_t *)(&speed) + 3); // high byte
+    bytes::store_le<int32_t, 4>(buf, speed);
 }
 
-void MG8016EI6::create_cmd_multi_angle_control(uint8_t buf[8], int32_t angle) {
+void MG8016EI6::create_cmd_multi_angle_control(std::span<uint8_t, 8> buf, int32_t angle) {
     buf[0] = CMD_MULTI_ANGLE_CONTROL;
     buf[1] = 0;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&angle) + 0); // low byte
-    buf[5] = *((uint8_t *)(&angle) + 1);
-    buf[6] = *((uint8_t *)(&angle) + 2);
-    buf[7] = *((uint8_t *)(&angle) + 3); // high byte
+    bytes::store_le<int32_t, 4>(buf, angle);
 }
 
-void MG8016EI6::create_cmd_multi_angle_control_speed_limited(uint8_t buf[8], int32_t angle, uint16_t speed_limit) {
+void MG8016EI6::create_cmd_multi_angle_control_speed_limited(std::span<uint8_t, 8> buf, int32_t angle,
+                                                             uint16_t speed_limit) {
     buf[0] = CMD_MULTI_ANGLE_CONTROL_SPEED_LIMITED;
     buf[1] = 0;
-    buf[2] = *((uint8_t *)(&speed_limit) + 0); // low byte
-    buf[3] = *((uint8_t *)(&speed_limit) + 1); // high byte
-    buf[4] = *((uint8_t *)(&angle) + 0);       // low byte
-    buf[5] = *((uint8_t *)(&angle) + 1);
-    buf[6] = *((uint8_t *)(&angle) + 2);
-    buf[7] = *((uint8_t *)(&angle) + 3); // high byte
+    bytes::store_le<uint16_t, 2>(buf, speed_limit);
+    bytes::store_le<int32_t, 4>(buf, angle);
 }
 
-void MG8016EI6::create_cmd_angle_control(uint8_t buf[8], uint32_t angle, uint8_t spin_direction) {
+void MG8016EI6::create_cmd_angle_control(std::span<uint8_t, 8> buf, uint32_t angle, uint8_t spin_direction) {
     buf[0] = CMD_ANGLE_CONTROL;
     buf[1] = spin_direction;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&angle) + 0); // low byte
-    buf[5] = *((uint8_t *)(&angle) + 1);
-    buf[6] = *((uint8_t *)(&angle) + 2);
-    buf[7] = *((uint8_t *)(&angle) + 3); // high byte
+    bytes::store_le<uint32_t, 4>(buf, angle);
 }
 
-void MG8016EI6::create_cmd_angle_control_speed_limited(uint8_t buf[8], uint32_t angle, uint8_t spin_direction,
-                                                       uint16_t speed_limit) {
+void MG8016EI6::create_cmd_angle_control_speed_limited(std::span<uint8_t, 8> buf, uint32_t angle,
+                                                       uint8_t spin_direction, uint16_t speed_limit) {
     buf[0] = CMD_ANGLE_CONTROL_SPEED_LIMITED;
     buf[1] = spin_direction;
-    buf[2] = *((uint8_t *)(&speed_limit) + 0); // low byte
-    buf[3] = *((uint8_t *)(&speed_limit) + 1); // high byte
-    buf[4] = *((uint8_t *)(&angle) + 0);       // low byte
-    buf[5] = *((uint8_t *)(&angle) + 1);
-    buf[6] = *((uint8_t *)(&angle) + 2);
-    buf[7] = *((uint8_t *)(&angle) + 3); // high byte
+    bytes::store_le<uint16_t, 2>(buf, speed_limit);
+    bytes::store_le<uint32_t, 4>(buf, angle);
 }
 
-void MG8016EI6::create_cmd_angle_increment_control(uint8_t buf[8], int32_t angle_increment) {
+void MG8016EI6::create_cmd_angle_increment_control(std::span<uint8_t, 8> buf, int32_t angle_increment) {
     buf[0] = CMD_ANGLE_INCREMENT_CONTROL;
     buf[1] = 0;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&angle_increment) + 0); // low byte
-    buf[5] = *((uint8_t *)(&angle_increment) + 1);
-    buf[6] = *((uint8_t *)(&angle_increment) + 2);
-    buf[7] = *((uint8_t *)(&angle_increment) + 3); // high byte
+    bytes::store_le<int32_t, 4>(buf, angle_increment);
 }
 
-void MG8016EI6::create_cmd_angle_increment_control_speed_limited(uint8_t buf[8], int32_t angle_increment,
+void MG8016EI6::create_cmd_angle_increment_control_speed_limited(std::span<uint8_t, 8> buf, int32_t angle_increment,
                                                                  uint16_t speed_limit) {
     buf[0] = CMD_ANGLE_INCREMENT_CONTROL_SPEED_LIMITED;
     buf[1] = 0;
-    buf[2] = *((uint8_t *)(&speed_limit) + 0);     // low byte
-    buf[3] = *((uint8_t *)(&speed_limit) + 1);     // high byte
-    buf[4] = *((uint8_t *)(&angle_increment) + 0); // low byte
-    buf[5] = *((uint8_t *)(&angle_increment) + 1);
-    buf[6] = *((uint8_t *)(&angle_increment) + 2);
-    buf[7] = *((uint8_t *)(&angle_increment) + 3); // high byte
+    bytes::store_le<uint16_t, 2>(buf, speed_limit);
+    bytes::store_le<int32_t, 4>(buf, angle_increment);
 }
 
-void MG8016EI6::create_cmd_read_pid(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_pid(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_PID;
     buf[1] = 0;
     buf[2] = 0;
@@ -401,8 +362,8 @@ void MG8016EI6::create_cmd_read_pid(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_write_pid(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i,
-                                     uint8_t torque_p, uint8_t torque_i) {
+void MG8016EI6::create_cmd_write_pid(std::span<uint8_t, 8> buf, uint8_t angle_p, uint8_t angle_i, uint8_t speed_p,
+                                     uint8_t speed_i, uint8_t torque_p, uint8_t torque_i) {
     buf[0] = CMD_WRITE_PID;
     buf[1] = 0;
     buf[2] = angle_p;
@@ -413,7 +374,7 @@ void MG8016EI6::create_cmd_write_pid(uint8_t buf[8], uint8_t angle_p, uint8_t an
     buf[7] = torque_i;
 }
 
-void MG8016EI6::create_cmd_write_pid_rom(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p,
+void MG8016EI6::create_cmd_write_pid_rom(std::span<uint8_t, 8> buf, uint8_t angle_p, uint8_t angle_i, uint8_t speed_p,
                                          uint8_t speed_i, uint8_t torque_p, uint8_t torque_i) {
     buf[0] = CMD_WRITE_PID_ROM;
     buf[1] = 0;
@@ -425,7 +386,7 @@ void MG8016EI6::create_cmd_write_pid_rom(uint8_t buf[8], uint8_t angle_p, uint8_
     buf[7] = torque_i;
 }
 
-void MG8016EI6::create_cmd_read_acceleration(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_acceleration(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_ACCELERATION;
     buf[1] = 0;
     buf[2] = 0;
@@ -436,18 +397,15 @@ void MG8016EI6::create_cmd_read_acceleration(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_write_acceleration(uint8_t buf[8], int32_t acceleration) {
+void MG8016EI6::create_cmd_write_acceleration(std::span<uint8_t, 8> buf, int32_t acceleration) {
     buf[0] = CMD_WRITE_ACCELERATION;
     buf[1] = 0;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&acceleration) + 0); // low byte
-    buf[5] = *((uint8_t *)(&acceleration) + 1);
-    buf[6] = *((uint8_t *)(&acceleration) + 2);
-    buf[7] = *((uint8_t *)(&acceleration) + 3); // high byte
+    bytes::store_le<int32_t, 4>(buf, acceleration);
 }
 
-void MG8016EI6::create_cmd_read_encoder(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_encoder(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_ENCODER;
     buf[1] = 0;
     buf[2] = 0;
@@ -458,18 +416,17 @@ void MG8016EI6::create_cmd_read_encoder(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_write_encoder_zero(uint8_t buf[8], uint16_t encoder_offset) {
+void MG8016EI6::create_cmd_write_encoder_zero(std::span<uint8_t, 8> buf, uint16_t encoder_offset) {
     buf[0] = CMD_WRITE_ENCODER_ZERO;
     buf[1] = 0;
     buf[2] = 0;
     buf[3] = 0;
     buf[4] = 0;
     buf[5] = 0;
-    buf[6] = *((uint8_t *)(&encoder_offset) + 0); // low byte
-    buf[7] = *((uint8_t *)(&encoder_offset) + 1); // high byte
+    bytes::store_le<uint16_t, 6>(buf, encoder_offset);
 }
 
-void MG8016EI6::create_cmd_write_position_as_zero(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_write_position_as_zero(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_WRITE_POSITION_AS_ZERO;
     buf[1] = 0;
     buf[2] = 0;
@@ -480,7 +437,7 @@ void MG8016EI6::create_cmd_write_position_as_zero(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_read_multi_angle(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_multi_angle(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_MULTI_ANGLE;
     buf[1] = 0;
     buf[2] = 0;
@@ -491,7 +448,7 @@ void MG8016EI6::create_cmd_read_multi_angle(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_read_angle(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_angle(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_ANGLE;
     buf[1] = 0;
     buf[2] = 0;
@@ -502,7 +459,7 @@ void MG8016EI6::create_cmd_read_angle(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_read_state_1(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_state_1(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_STATE_1;
     buf[1] = 0;
     buf[2] = 0;
@@ -513,7 +470,7 @@ void MG8016EI6::create_cmd_read_state_1(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_clear_error(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_clear_error(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_CLEAR_ERROR;
     buf[1] = 0;
     buf[2] = 0;
@@ -524,7 +481,7 @@ void MG8016EI6::create_cmd_clear_error(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_read_state_2(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_state_2(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_STATE_2;
     buf[1] = 0;
     buf[2] = 0;
@@ -535,7 +492,7 @@ void MG8016EI6::create_cmd_read_state_2(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void MG8016EI6::create_cmd_read_state_3(uint8_t buf[8]) {
+void MG8016EI6::create_cmd_read_state_3(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_READ_STATE_3;
     buf[1] = 0;
     buf[2] = 0;

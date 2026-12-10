@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <unity.h>
 
+#include "utils/bytes.hpp"
 #include "utils/vector_math.hpp"
 #include "utils/wrapping.hpp"
 
@@ -96,6 +97,88 @@ void test_solve_system_unique_solution() {
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, -2.0f,      output[2]);
 }
 
+// Byte load/store tests
+
+// constexpr checks: these fail the build, not the test run
+constexpr uint8_t kLe[8] = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x88};
+static_assert(bytes::load_le<uint16_t, 0>(kLe) == 0x0201);
+static_assert(bytes::load_be<uint16_t, 0>(kLe) == 0x0102);
+static_assert(bytes::load_le<uint32_t, 4>(kLe) == 0x88070605u);
+static_assert(bytes::load_le<uint64_t, 0>(kLe) == 0x8807060504030201ull);
+static_assert(bytes::load_le<int32_t, 4>(kLe) == static_cast<int32_t>(0x88070605u));
+static_assert(bytes::load_le<uint32_t, 5, 3>(kLe) == 0x880706u);
+static_assert(bytes::load_le<int64_t, 5, 3>(kLe) == -0x77F8FA);
+
+void test_bytes_load_float_le() {
+    const float expected = -12.375f;
+    uint8_t buf[8] = {0};
+    const uint32_t raw = std::bit_cast<uint32_t>(expected);
+    buf[4] = raw & 0xFF;
+    buf[5] = (raw >> 8) & 0xFF;
+    buf[6] = (raw >> 16) & 0xFF;
+    buf[7] = raw >> 24;
+    TEST_ASSERT_EQUAL_FLOAT(expected, (bytes::load_le<float, 4>(buf)));
+}
+
+void test_bytes_store_float_le_roundtrip() {
+    uint8_t buf[8] = {0};
+    bytes::store_le<float, 1>(buf, 3.5f);
+    TEST_ASSERT_EQUAL_FLOAT(3.5f, (bytes::load_le<float, 1>(buf)));
+    TEST_ASSERT_EQUAL_UINT8(0, buf[0]);
+    TEST_ASSERT_EQUAL_UINT8(0, buf[5]);
+}
+
+void test_bytes_store_le_byte_order() {
+    uint8_t buf[4] = {0};
+    bytes::store_le<uint32_t, 0>(buf, 0x11223344u);
+    const uint8_t expected[4] = {0x44, 0x33, 0x22, 0x11};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buf, 4);
+}
+
+void test_bytes_store_be_byte_order() {
+    uint8_t buf[4] = {0};
+    bytes::store_be<int16_t, 2>(buf, static_cast<int16_t>(-2)); // 0xFFFE
+    const uint8_t expected[4] = {0x00, 0x00, 0xFF, 0xFE};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buf, 4);
+}
+
+void test_bytes_load_be_signed() {
+    const uint8_t buf[2] = {0xFF, 0x38}; // -200
+    TEST_ASSERT_EQUAL_INT16(-200, (bytes::load_be<int16_t, 0>(buf)));
+}
+
+void test_bytes_narrow_be() {
+    uint8_t buf[4] = {0};
+    bytes::store_be<uint32_t, 1, 3>(buf, 0xAABBCCDDu);
+    const uint8_t expected[4] = {0x00, 0xBB, 0xCC, 0xDD};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buf, 4);
+    TEST_ASSERT_EQUAL_HEX32(0xBBCCDD, (bytes::load_be<uint32_t, 1, 3>(buf)));
+}
+
+void test_bytes_narrow_store_writes_low_bytes_only() {
+    uint8_t buf[8] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA};
+    bytes::store_le<uint32_t, 5, 3>(buf, 0xDDCCBBAAu);
+    const uint8_t expected[8] = {0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA, 0xBB, 0xCC};
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(expected, buf, 8);
+}
+
+void test_bytes_narrow_signed_load_sign_extends() {
+    // 56-bit -1000 in bytes 1..7
+    uint8_t buf[8] = {0x92, 0x18, 0xFC, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    TEST_ASSERT_EQUAL_INT64(-1000, (bytes::load_le<int64_t, 1, 7>(buf)));
+    // positive values are not extended
+    uint8_t pos[8] = {0x00, 0xE8, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00};
+    TEST_ASSERT_EQUAL_INT64(1000, (bytes::load_le<int64_t, 1, 7>(pos)));
+}
+
+void test_bytes_fixed_span() {
+    uint8_t storage[8] = {0};
+    std::span<uint8_t, 8> buf(storage);
+    bytes::store_le<int32_t, 4>(buf, -5);
+    TEST_ASSERT_EQUAL_INT32(-5, (bytes::load_le<int32_t, 4>(buf)));
+    TEST_ASSERT_EQUAL_INT32(-5, (bytes::load_le<int32_t, 4>(storage)));
+}
+
 void setup() {
     delay(2000);
 
@@ -116,6 +199,17 @@ void setup() {
     RUN_TEST(test_rotate_vector_3d);
     RUN_TEST(test_solve_system_not_unique);
     RUN_TEST(test_solve_system_unique_solution);
+
+    // Byte load/store tests
+    RUN_TEST(test_bytes_load_float_le);
+    RUN_TEST(test_bytes_store_float_le_roundtrip);
+    RUN_TEST(test_bytes_store_le_byte_order);
+    RUN_TEST(test_bytes_store_be_byte_order);
+    RUN_TEST(test_bytes_load_be_signed);
+    RUN_TEST(test_bytes_narrow_be);
+    RUN_TEST(test_bytes_narrow_store_writes_low_bytes_only);
+    RUN_TEST(test_bytes_narrow_signed_load_sign_extends);
+    RUN_TEST(test_bytes_fixed_span);
     UNITY_END();
 }
 

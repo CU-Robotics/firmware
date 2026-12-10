@@ -1,4 +1,5 @@
 #include "C620.hpp"
+#include "utils/bytes.hpp"
 
 void C620::init() { zero_motor(); }
 
@@ -12,13 +13,13 @@ int C620::read(CAN_message_t &msg) {
 
     // fill out the motor state buffer
     // input data format is specified in the C620 datasheet (Speed Controller Sending Message Format)
-    int16_t torque = (m_input.buf[4] << 8) | m_input.buf[5];
+    int16_t torque = bytes::load_be<int16_t, 4>(m_input.buf);
     m_state.torque = (float)torque / m_max_torque;
 
-    int16_t rpm = (m_input.buf[2] << 8) | m_input.buf[3];
+    int16_t rpm = bytes::load_be<int16_t, 2>(m_input.buf);
     float rad_per_sec = rpm * ((2 * PI) / 60);
     m_state.speed = rad_per_sec;
-    m_state.position = (m_input.buf[0] << 8) | m_input.buf[1];
+    m_state.position = bytes::load_be<uint16_t, 0>(m_input.buf);
     m_state.temperature = m_input.buf[6];
 
     return 1;
