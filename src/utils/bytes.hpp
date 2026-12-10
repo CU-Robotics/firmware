@@ -24,6 +24,11 @@
 /// GCC folds these to a single (unaligned-safe) load or store at -O2.
 namespace bytes {
 
+// The fast path copies bytes straight into a native integer, which is only correct on a little-endian CPU. The Teensy
+// (Cortex-M7) and every host we build tests on are little-endian. This is about the CPU, not the data: big-endian
+// data is handled by load_be/store_be on any CPU.
+static_assert(std::endian::native == std::endian::little, "bytes:: assumes a little-endian CPU");
+
 namespace detail {
 
 /// @brief Unsigned integer type with the same size as T (only used for 1, 2, 4 and 8-byte T).
@@ -60,7 +65,7 @@ template <class T, std::size_t Offset, std::size_t Bytes, class Buf> consteval v
     static_assert(Offset + Bytes <= extent_of<Buf>, "bytes:: access runs past the end of the buffer");
 }
 
-/// @brief Portable byte-by-byte assembly, used in constant evaluation and on big-endian hosts.
+/// @brief Portable byte-by-byte assembly, used in constant evaluation (memcpy is not allowed there).
 template <class U, std::size_t Offset, std::size_t Bytes, bool BigEndian, class Span>
 [[nodiscard]] constexpr U assemble(Span data) {
     U raw = 0;
@@ -79,14 +84,10 @@ template <class T, std::size_t Offset, std::size_t Bytes, bool BigEndian, class 
     const std::span data = std::span(buf);
     U raw = 0;
     if !consteval {
-        if constexpr (std::endian::native == std::endian::little) {
-            // memcpy lets GCC emit one unaligned-safe load instead of a byte-by-byte shift chain
-            std::memcpy(&raw, data.data() + Offset, Bytes);
-            if constexpr (BigEndian) {
-                raw = static_cast<U>(std::byteswap(raw) >> (8 * (sizeof(U) - Bytes)));
-            }
-        } else {
-            raw = assemble<U, Offset, Bytes, BigEndian>(data);
+        // memcpy lets GCC emit one unaligned-safe load instead of a byte-by-byte shift chain
+        std::memcpy(&raw, data.data() + Offset, Bytes);
+        if constexpr (BigEndian) {
+            raw = static_cast<U>(std::byteswap(raw) >> (8 * (sizeof(U) - Bytes)));
         }
     } else {
         raw = assemble<U, Offset, Bytes, BigEndian>(data);
@@ -109,14 +110,12 @@ constexpr void store(Buf &buf, T value) {
     const std::span data = std::span(buf);
     const U raw = std::bit_cast<U>(value);
     if !consteval {
-        if constexpr (std::endian::native == std::endian::little) {
-            U out = raw;
-            if constexpr (BigEndian) {
-                out = std::byteswap(static_cast<U>(raw << (8 * (sizeof(U) - Bytes))));
-            }
-            std::memcpy(data.data() + Offset, &out, Bytes);
-            return;
+        U out = raw;
+        if constexpr (BigEndian) {
+            out = std::byteswap(static_cast<U>(raw << (8 * (sizeof(U) - Bytes))));
         }
+        std::memcpy(data.data() + Offset, &out, Bytes);
+        return;
     }
     for (std::size_t i = 0; i < Bytes; i++) {
         const std::size_t shift = 8 * (BigEndian ? Bytes - 1 - i : i);
