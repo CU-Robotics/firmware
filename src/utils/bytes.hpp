@@ -62,7 +62,10 @@ template <class T, std::size_t Offset, std::size_t Bytes, class Buf> consteval v
     static_assert(Offset + Bytes <= span_of<Buf>::extent, "bytes:: access runs past the end of the buffer");
 }
 
-/// @brief Portable byte-by-byte assembly, used in constant evaluation (memcpy is not allowed there).
+// assemble and scatter are the portable byte-by-byte versions of load and store, used in constant evaluation because
+// memcpy is not allowed there. At runtime, load and store use memcpy instead.
+
+/// @brief Combine data[Offset .. Offset + Bytes) into an integer.
 template <class U, std::size_t Offset, std::size_t Bytes, bool BigEndian, class Span>
 [[nodiscard]] constexpr U assemble(Span data) {
     U raw = 0;
@@ -73,6 +76,15 @@ template <class U, std::size_t Offset, std::size_t Bytes, bool BigEndian, class 
     return raw;
 }
 
+/// @brief Split the low Bytes bytes of an integer into data[Offset .. Offset + Bytes).
+template <class U, std::size_t Offset, std::size_t Bytes, bool BigEndian, class Span>
+constexpr void scatter(Span data, U raw) {
+    for (std::size_t i = 0; i < Bytes; i++) {
+        const std::size_t shift = 8 * (BigEndian ? Bytes - 1 - i : i);
+        data[Offset + i] = static_cast<uint8_t>(raw >> shift);
+    }
+}
+
 template <class T, std::size_t Offset, std::size_t Bytes, bool BigEndian, class Buf>
 [[nodiscard]] constexpr T load(const Buf &buf) {
     check_bounds<T, Offset, Bytes, const Buf>();
@@ -80,14 +92,14 @@ template <class T, std::size_t Offset, std::size_t Bytes, bool BigEndian, class 
 
     const std::span data = std::span(buf);
     U raw = 0;
-    if !consteval {
+    if consteval {
+        raw = assemble<U, Offset, Bytes, BigEndian>(data);
+    } else {
         // memcpy lets GCC emit one unaligned-safe load instead of a byte-by-byte shift chain
         std::memcpy(&raw, data.data() + Offset, Bytes);
         if constexpr (BigEndian) {
             raw = static_cast<U>(std::byteswap(raw) >> (8 * (sizeof(U) - Bytes)));
         }
-    } else {
-        raw = assemble<U, Offset, Bytes, BigEndian>(data);
     }
 
     // sign-extend narrow signed fields (e.g. a 56-bit angle into int64_t)
@@ -105,18 +117,15 @@ constexpr void store(Buf &buf, T value) {
     using U = same_size_uint<T>;
 
     const std::span data = std::span(buf);
-    const U raw = std::bit_cast<U>(value);
-    if !consteval {
-        U out = raw;
+    U raw = std::bit_cast<U>(value);
+    if consteval {
+        scatter<U, Offset, Bytes, BigEndian>(data, raw);
+    } else {
+        // memcpy lets GCC emit one unaligned-safe store instead of byte-by-byte stores
         if constexpr (BigEndian) {
-            out = std::byteswap(static_cast<U>(raw << (8 * (sizeof(U) - Bytes))));
+            raw = std::byteswap(static_cast<U>(raw << (8 * (sizeof(U) - Bytes))));
         }
-        std::memcpy(data.data() + Offset, &out, Bytes);
-        return;
-    }
-    for (std::size_t i = 0; i < Bytes; i++) {
-        const std::size_t shift = 8 * (BigEndian ? Bytes - 1 - i : i);
-        data[Offset + i] = static_cast<uint8_t>(raw >> shift);
+        std::memcpy(data.data() + Offset, &raw, Bytes);
     }
 }
 
