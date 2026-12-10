@@ -48,21 +48,18 @@ concept Codable = std::is_trivially_copyable_v<T> && !std::is_same_v<std::remove
 template <class T, std::size_t Bytes>
 concept ValidWidth = Bytes >= 1 && Bytes <= sizeof(T) && (Bytes == sizeof(T) || std::is_integral_v<T>);
 
-/// @brief Compile-time size of a buffer (C array, std::array or fixed-extent std::span).
-template <class Buf> constexpr std::size_t extent_of = decltype(std::span(std::declval<Buf &>()))::extent;
-
-/// @brief Element type of a buffer, without const/volatile.
-template <class Buf>
-using element_of = std::remove_cv_t<typename decltype(std::span(std::declval<Buf &>()))::element_type>;
+/// @brief The std::span type a buffer converts to (C array, std::array or std::span), for its size and element type.
+template <class Buf> using span_of = decltype(std::span(std::declval<Buf &>()));
 
 template <class T, std::size_t Offset, std::size_t Bytes, class Buf> consteval void check_bounds() {
     // Offset and the bounds check count elements, and the compile-time path converts each element as one byte, so
     // anything other than unsigned bytes (e.g. signed char, uint32_t) would silently decode differently.
-    static_assert(std::is_same_v<element_of<Buf>, uint8_t> || std::is_same_v<element_of<Buf>, unsigned char>,
+    using Element = std::remove_cv_t<typename span_of<Buf>::element_type>;
+    static_assert(std::is_same_v<Element, uint8_t> || std::is_same_v<Element, unsigned char>,
                   "bytes:: needs a buffer of uint8_t (or unsigned char)");
-    static_assert(extent_of<Buf> != std::dynamic_extent,
+    static_assert(span_of<Buf>::extent != std::dynamic_extent,
                   "bytes:: needs a buffer with a compile-time size (C array, std::array or std::span<T, N>)");
-    static_assert(Offset + Bytes <= extent_of<Buf>, "bytes:: access runs past the end of the buffer");
+    static_assert(Offset + Bytes <= span_of<Buf>::extent, "bytes:: access runs past the end of the buffer");
 }
 
 /// @brief Portable byte-by-byte assembly, used in constant evaluation (memcpy is not allowed there).
