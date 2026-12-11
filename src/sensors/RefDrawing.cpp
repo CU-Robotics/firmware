@@ -1,15 +1,9 @@
 #include "RefDrawing.hpp"
+#include "utils/bytes.hpp"
 
 RefDrawing ref_drawing(ref);
 
 static constexpr uint8_t CLIENT_CHARACTER_DATA_SIZE = 30;
-
-static void put_u32(uint8_t *data, uint32_t value) {
-    data[0] = value & 0x000000FF;
-    data[1] = (value >> 8) & 0x000000FF;
-    data[2] = (value >> 16) & 0x000000FF;
-    data[3] = value >> 24;
-}
 
 static void copy_graphic_name(uint8_t name[3], const char *source) {
     name[0] = 0;
@@ -60,7 +54,7 @@ static void set_client_graphic_value(ClientGraphic &graphic, int32_t value) {
     graphic.details_e = (raw_value >> 21) & 0x000007FF;
 }
 
-static void pack_client_graphic(const ClientGraphic &graphic, uint8_t *data) {
+static void pack_client_graphic(const ClientGraphic &graphic, std::span<uint8_t, ClientGraphic::packet_size> data) {
     data[0] = graphic.name[0];
     data[1] = graphic.name[1];
     data[2] = graphic.name[2];
@@ -72,19 +66,19 @@ static void pack_client_graphic(const ClientGraphic &graphic, uint8_t *data) {
     config_1 |= (static_cast<uint32_t>(graphic.color) & 0x0000000F) << 10;
     config_1 |= (static_cast<uint32_t>(graphic.details_a) & 0x000001FF) << 14;
     config_1 |= (static_cast<uint32_t>(graphic.details_b) & 0x000001FF) << 23;
-    put_u32(data + 3, config_1);
+    bytes::store_le<uint32_t, 3>(data, config_1);
 
     uint32_t config_2 = 0;
     config_2 |= static_cast<uint32_t>(graphic.width) & 0x000003FF;
     config_2 |= (static_cast<uint32_t>(graphic.start_x) & 0x000007FF) << 10;
     config_2 |= (static_cast<uint32_t>(graphic.start_y) & 0x000007FF) << 21;
-    put_u32(data + 7, config_2);
+    bytes::store_le<uint32_t, 7>(data, config_2);
 
     uint32_t config_3 = 0;
     config_3 |= static_cast<uint32_t>(graphic.details_c) & 0x000003FF;
     config_3 |= (static_cast<uint32_t>(graphic.details_d) & 0x000007FF) << 10;
     config_3 |= (static_cast<uint32_t>(graphic.details_e) & 0x000007FF) << 21;
-    put_u32(data + 11, config_3);
+    bytes::store_le<uint32_t, 11>(data, config_3);
 }
 RefDrawing::RefDrawing(RefSystem &ref_system) : ref_system(ref_system) {}
 
@@ -137,7 +131,9 @@ bool RefDrawing::draw_graphics(const ClientGraphic *graphics, uint8_t graphic_co
 
     uint8_t payload[ClientGraphic::packet_size * 7] = {0};
     for (uint8_t i = 0; i < graphic_count; i++) {
-        pack_client_graphic(graphics[i], payload + (i * ClientGraphic::packet_size));
+        pack_client_graphic(
+            graphics[i],
+            std::span(payload).subspan(i * ClientGraphic::packet_size).first<ClientGraphic::packet_size>());
     }
 
     uint16_t payload_length = static_cast<uint16_t>(graphic_count) * ClientGraphic::packet_size;
@@ -224,7 +220,7 @@ bool RefDrawing::draw_character(const char *name, const char *text, uint16_t sta
         make_client_graphic(name, ClientGraphicType::CHARACTER, start_x, start_y, width, layer, color, operation);
     graphic.details_a = font_size;
     graphic.details_b = copy_client_text(payload + ClientGraphic::packet_size, text, CLIENT_CHARACTER_DATA_SIZE);
-    pack_client_graphic(graphic, payload);
+    pack_client_graphic(graphic, std::span(payload).first<ClientGraphic::packet_size>());
 
     return ref_system.write_robot_interaction(RobotInteraction::DRAW_CLIENT_CHARACTER, payload, sizeof(payload),
                                               receiver_id);

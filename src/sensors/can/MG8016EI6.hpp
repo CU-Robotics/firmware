@@ -2,6 +2,8 @@
 
 #include "motor.hpp"
 
+#include <span>
+
 /// @brief MG8016E-i6v3 controller driver. This manages generating CAN output messages and processing incomming CAN
 /// messages into a state array.
 /// @brief Motor datasheet: http://en.lkmotor.cn/upload/20230321150047f.pdf
@@ -69,67 +71,67 @@ class MG8016EI6 : public Motor {
   private:
     /// @brief Turn off the motor and clear it's state
     /// @param buf Output buffer to write the command to
-    void create_cmd_motor_off(uint8_t buf[8]);
+    void create_cmd_motor_off(std::span<uint8_t, 8> buf);
 
     /// @brief Turn on the motor
     /// @param buf Output buffer to write the command to
-    void create_cmd_motor_on(uint8_t buf[8]);
+    void create_cmd_motor_on(std::span<uint8_t, 8> buf);
 
     /// @brief Stop the motor but dont clear it's state
     /// @param buf Output buffer to write the command to
-    void create_cmd_motor_stop(uint8_t buf[8]);
+    void create_cmd_motor_stop(std::span<uint8_t, 8> buf);
 
     /// @brief Set the motor torque
     /// @param buf Output buffer to write the command to
     /// @param torque The torque value in range [-2048, 2048] corresponds to [-33A, 33A]
-    void create_cmd_torque_control(uint8_t buf[8], int16_t torque);
+    void create_cmd_torque_control(std::span<uint8_t, 8> buf, int16_t torque);
 
     /// @brief Set the motor speed
     /// @param buf Output buffer to write the command to
     /// @param speed The speed value in 0.01dps / LSB
-    void create_cmd_speed_control(uint8_t buf[8], int32_t speed);
+    void create_cmd_speed_control(std::span<uint8_t, 8> buf, int32_t speed);
 
     /// @brief Set the motor angle
     /// @param buf Output buffer to write the command to
     /// @param angle The angle value in 0.01deg / LSB
     // TODO: should angle be signed? The datasheet is conflicting
-    void create_cmd_multi_angle_control(uint8_t buf[8], int32_t angle);
+    void create_cmd_multi_angle_control(std::span<uint8_t, 8> buf, int32_t angle);
 
     /// @brief Set the motor angle with speed limit
     /// @param buf Output buffer to write the command to
     /// @param angle The angle value in 0.01deg / LSB
     /// @param speed_limit The speed limit in 1dps / LSB
-    void create_cmd_multi_angle_control_speed_limited(uint8_t buf[8], int32_t angle, uint16_t speed_limit);
+    void create_cmd_multi_angle_control_speed_limited(std::span<uint8_t, 8> buf, int32_t angle, uint16_t speed_limit);
 
     /// @brief Set the motor angle with spin direction
     /// @param buf Output buffer to write the command to
     /// @param angle The angle value in 0.01deg / LSB
     /// @param spin_direction The spin direction: 0 is clockwise, 1 is counter clockwise
-    void create_cmd_angle_control(uint8_t buf[8], uint32_t angle, uint8_t spin_direction);
+    void create_cmd_angle_control(std::span<uint8_t, 8> buf, uint32_t angle, uint8_t spin_direction);
 
     /// @brief Set the motor angle with spin direction and speed limit
     /// @param buf Output buffer to write the command to
     /// @param angle The angle value in 0.01deg / LSB
     /// @param spin_direction The spin direction: 0 is clockwise, 1 is counter clockwise
     /// @param speed_limit The speed limit in 1dps / LSB
-    void create_cmd_angle_control_speed_limited(uint8_t buf[8], uint32_t angle, uint8_t spin_direction,
+    void create_cmd_angle_control_speed_limited(std::span<uint8_t, 8> buf, uint32_t angle, uint8_t spin_direction,
                                                 uint16_t speed_limit);
 
     /// @brief Set the motor angle by increment
     /// @param buf Output buffer to write the command to
     /// @param angle_increment The angle increment in 0.01deg / LSB
-    void create_cmd_angle_increment_control(uint8_t buf[8], int32_t angle_increment);
+    void create_cmd_angle_increment_control(std::span<uint8_t, 8> buf, int32_t angle_increment);
 
     /// @brief Set the motor angle by increment with speed limit
     /// @param buf Output buffer to write the command to
     /// @param angle_increment The angle increment in 0.01deg / LSB
     /// @param speed_limit The speed limit in 1dps / LSB
-    void create_cmd_angle_increment_control_speed_limited(uint8_t buf[8], int32_t angle_increment,
+    void create_cmd_angle_increment_control_speed_limited(std::span<uint8_t, 8> buf, int32_t angle_increment,
                                                           uint16_t speed_limit);
 
     /// @brief Read PID values
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_pid(uint8_t buf[8]);
+    void create_cmd_read_pid(std::span<uint8_t, 8> buf);
 
     /// @brief Write PID values to RAM
     /// @param buf Output buffer to write the command to
@@ -139,8 +141,8 @@ class MG8016EI6 : public Motor {
     /// @param speed_i The speed I value
     /// @param torque_p The torque P value
     /// @param torque_i The torque I value
-    void create_cmd_write_pid(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i,
-                              uint8_t torque_p, uint8_t torque_i);
+    void create_cmd_write_pid(std::span<uint8_t, 8> buf, uint8_t angle_p, uint8_t angle_i, uint8_t speed_p,
+                              uint8_t speed_i, uint8_t torque_p, uint8_t torque_i);
 
     /// @brief Write PID values to ROM
     /// @param buf Output buffer to write the command to
@@ -150,54 +152,54 @@ class MG8016EI6 : public Motor {
     /// @param speed_i The speed I value
     /// @param torque_p The torque P value
     /// @param torque_i The torque I value
-    void create_cmd_write_pid_rom(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i,
-                                  uint8_t torque_p, uint8_t torque_i);
+    void create_cmd_write_pid_rom(std::span<uint8_t, 8> buf, uint8_t angle_p, uint8_t angle_i, uint8_t speed_p,
+                                  uint8_t speed_i, uint8_t torque_p, uint8_t torque_i);
 
     /// @brief Read acceleration
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_acceleration(uint8_t buf[8]);
+    void create_cmd_read_acceleration(std::span<uint8_t, 8> buf);
 
     /// @brief Write acceleration to RAM
     /// @param buf Output buffer to write the command to
     /// @param acceleration The acceleration value in 1dps / LSB
-    void create_cmd_write_acceleration(uint8_t buf[8], int32_t acceleration);
+    void create_cmd_write_acceleration(std::span<uint8_t, 8> buf, int32_t acceleration);
 
     /// @brief Read the current encoder position
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_encoder(uint8_t buf[8]);
+    void create_cmd_read_encoder(std::span<uint8_t, 8> buf);
 
     /// @brief Write the encoder value to ROM as the motor zero point
     /// @param buf Output buffer to write the command to
     /// @param encoder_offset The encoder offset value
-    void create_cmd_write_encoder_zero(uint8_t buf[8], uint16_t encoder_offset);
+    void create_cmd_write_encoder_zero(std::span<uint8_t, 8> buf, uint16_t encoder_offset);
 
     /// @brief Write the current motor position to ROM as the motor zero point
     /// @param buf Output buffer to write the command to
-    void create_cmd_write_position_as_zero(uint8_t buf[8]);
+    void create_cmd_write_position_as_zero(std::span<uint8_t, 8> buf);
 
     /// @brief Read the multi angle value
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_multi_angle(uint8_t buf[8]);
+    void create_cmd_read_multi_angle(std::span<uint8_t, 8> buf);
 
     /// @brief Read the motor angle
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_angle(uint8_t buf[8]);
+    void create_cmd_read_angle(std::span<uint8_t, 8> buf);
 
     /// @brief Read the motor state 1 and error state
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_state_1(uint8_t buf[8]);
+    void create_cmd_read_state_1(std::span<uint8_t, 8> buf);
 
     /// @brief Clear the motor error state
     /// @param buf Output buffer to write the command to
-    void create_cmd_clear_error(uint8_t buf[8]);
+    void create_cmd_clear_error(std::span<uint8_t, 8> buf);
 
     /// @brief Read the motor state 2
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_state_2(uint8_t buf[8]);
+    void create_cmd_read_state_2(std::span<uint8_t, 8> buf);
 
     /// @brief Read the motor state 3
     /// @param buf Output buffer to write the command to
-    void create_cmd_read_state_3(uint8_t buf[8]);
+    void create_cmd_read_state_3(std::span<uint8_t, 8> buf);
 
     // TODO: multi motor commands, will we use them?
 

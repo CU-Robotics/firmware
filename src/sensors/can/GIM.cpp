@@ -1,4 +1,5 @@
 #include "GIM.hpp"
+#include "utils/bytes.hpp"
 #include "utils/system_log.hpp"
 
 void GIM::init() { write_motor_on(); }
@@ -18,7 +19,7 @@ int GIM::read(CAN_message_t &msg) {
         m_state.temperature = msg.buf[2];
 
         // Byte3–4 (Pos0, Pos1) form a 16-bit position: pos_int = (Pos1 << 8) | Pos0
-        uint16_t pos_int = (msg.buf[4] << 8) | msg.buf[3];
+        uint16_t pos_int = bytes::load_le<uint16_t, 3>(msg.buf);
         float pos_float = (float)pos_int * 25.0f / 65535.0f - 12.5f;
         m_state.position = pos_float; // Keep it as float, per spec
 
@@ -143,7 +144,7 @@ void GIM::write_motor_stop() {
 
 // command create functions
 
-void GIM::create_cmd_reset_configuration(uint8_t buf[8]) {
+void GIM::create_cmd_reset_configuration(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_RESET_CONFIGURATION;
     buf[1] = 0;
     buf[2] = 0;
@@ -154,7 +155,7 @@ void GIM::create_cmd_reset_configuration(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_refresh_configuration(uint8_t buf[8]) {
+void GIM::create_cmd_refresh_configuration(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_REFRESH_CONFIGURATION;
     buf[1] = 0;
     buf[2] = 0;
@@ -165,18 +166,16 @@ void GIM::create_cmd_refresh_configuration(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_modify_configuration(uint8_t buf[8], uint8_t conf_type, uint8_t conf_id, uint32_t data) {
+void GIM::create_cmd_modify_configuration(std::span<uint8_t, 8> buf, uint8_t conf_type, uint8_t conf_id,
+                                          uint32_t data) {
     buf[0] = CMD_MODIFY_CONFIGURATION;
     buf[1] = conf_type;
     buf[2] = conf_id;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&data) + 0); // low byte
-    buf[5] = *((uint8_t *)(&data) + 1);
-    buf[6] = *((uint8_t *)(&data) + 2);
-    buf[7] = *((uint8_t *)(&data) + 3); // high byte
+    bytes::store_le<uint32_t, 4>(buf, data);
 }
 
-void GIM::create_cmd_retrieve_configuration(uint8_t buf[8], uint8_t conf_type, uint8_t conf_id) {
+void GIM::create_cmd_retrieve_configuration(std::span<uint8_t, 8> buf, uint8_t conf_type, uint8_t conf_id) {
     buf[0] = CMD_RETRIEVE_CONFIGURATION;
     buf[1] = conf_type;
     buf[2] = conf_id;
@@ -187,7 +186,7 @@ void GIM::create_cmd_retrieve_configuration(uint8_t buf[8], uint8_t conf_type, u
     buf[7] = 0;
 }
 
-void GIM::create_cmd_start_motor(uint8_t buf[8]) {
+void GIM::create_cmd_start_motor(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_START_MOTOR;
     buf[1] = 0;
     buf[2] = 0;
@@ -198,7 +197,7 @@ void GIM::create_cmd_start_motor(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_stop_motor(uint8_t buf[8]) {
+void GIM::create_cmd_stop_motor(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_STOP_MOTOR;
     buf[1] = 0;
     buf[2] = 0;
@@ -209,40 +208,25 @@ void GIM::create_cmd_stop_motor(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_torque_control(uint8_t buf[8], float torque, uint32_t duration) {
+void GIM::create_cmd_torque_control(std::span<uint8_t, 8> buf, float torque, uint32_t duration) {
     buf[0] = CMD_TORQUE_CONTROL;
-    buf[1] = *((uint8_t *)(&torque) + 0); // low byte
-    buf[2] = *((uint8_t *)(&torque) + 1);
-    buf[3] = *((uint8_t *)(&torque) + 2);
-    buf[4] = *((uint8_t *)(&torque) + 3);   // high byte
-    buf[5] = *((uint8_t *)(&duration) + 0); // low byte
-    buf[6] = *((uint8_t *)(&duration) + 1);
-    buf[7] = *((uint8_t *)(&duration) + 2); // high byte
+    bytes::store_le<float, 1>(buf, torque);
+    bytes::store_le<uint32_t, 5, 3>(buf, duration);
 }
 
-void GIM::create_cmd_speed_control(uint8_t buf[8], float speed, uint32_t duration) {
+void GIM::create_cmd_speed_control(std::span<uint8_t, 8> buf, float speed, uint32_t duration) {
     buf[0] = CMD_SPEED_CONTROL;
-    buf[1] = *((uint8_t *)(&speed) + 0); // low byte
-    buf[2] = *((uint8_t *)(&speed) + 1);
-    buf[3] = *((uint8_t *)(&speed) + 2);
-    buf[4] = *((uint8_t *)(&speed) + 3);    // high byte
-    buf[5] = *((uint8_t *)(&duration) + 0); // low byte
-    buf[6] = *((uint8_t *)(&duration) + 1);
-    buf[7] = *((uint8_t *)(&duration) + 2); // high byte
+    bytes::store_le<float, 1>(buf, speed);
+    bytes::store_le<uint32_t, 5, 3>(buf, duration);
 }
 
-void GIM::create_cmd_position_control(uint8_t buf[8], float position, uint32_t duration) {
+void GIM::create_cmd_position_control(std::span<uint8_t, 8> buf, float position, uint32_t duration) {
     buf[0] = CMD_POSITION_CONTROL;
-    buf[1] = *((uint8_t *)(&position) + 0); // low byte
-    buf[2] = *((uint8_t *)(&position) + 1);
-    buf[3] = *((uint8_t *)(&position) + 2);
-    buf[4] = *((uint8_t *)(&position) + 3); // high byte
-    buf[5] = *((uint8_t *)(&duration) + 0); // low byte
-    buf[6] = *((uint8_t *)(&duration) + 1);
-    buf[7] = *((uint8_t *)(&duration) + 2); // high byte
+    bytes::store_le<float, 1>(buf, position);
+    bytes::store_le<uint32_t, 5, 3>(buf, duration);
 }
 
-void GIM::create_cmd_stop_control(uint8_t buf[8]) {
+void GIM::create_cmd_stop_control(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_STOP_CONTROL;
     buf[1] = 0;
     buf[2] = 0;
@@ -253,18 +237,15 @@ void GIM::create_cmd_stop_control(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_modify_parameter(uint8_t buf[8], uint8_t m_physical_id, uint32_t data) {
+void GIM::create_cmd_modify_parameter(std::span<uint8_t, 8> buf, uint8_t m_physical_id, uint32_t data) {
     buf[0] = CMD_MODIFY_PARAMETER;
     buf[1] = m_physical_id;
     buf[2] = 0;
     buf[3] = 0;
-    buf[4] = *((uint8_t *)(&data) + 0); // low byte
-    buf[5] = *((uint8_t *)(&data) + 1);
-    buf[6] = *((uint8_t *)(&data) + 2);
-    buf[7] = *((uint8_t *)(&data) + 3); // high byte
+    bytes::store_le<uint32_t, 4>(buf, data);
 }
 
-void GIM::create_cmd_retrieve_parameter(uint8_t buf[8], uint8_t m_physical_id) {
+void GIM::create_cmd_retrieve_parameter(std::span<uint8_t, 8> buf, uint8_t m_physical_id) {
     buf[0] = CMD_RETRIEVE_PARAMETER;
     buf[1] = m_physical_id;
     buf[2] = 0;
@@ -275,7 +256,7 @@ void GIM::create_cmd_retrieve_parameter(uint8_t buf[8], uint8_t m_physical_id) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_get_version(uint8_t buf[8]) {
+void GIM::create_cmd_get_version(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_GET_VERSION;
     buf[1] = 0;
     buf[2] = 0;
@@ -286,7 +267,7 @@ void GIM::create_cmd_get_version(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_get_fault(uint8_t buf[8]) {
+void GIM::create_cmd_get_fault(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_GET_FAULT;
     buf[1] = 0;
     buf[2] = 0;
@@ -297,7 +278,7 @@ void GIM::create_cmd_get_fault(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_acknowledge_fault(uint8_t buf[8]) {
+void GIM::create_cmd_acknowledge_fault(std::span<uint8_t, 8> buf) {
     buf[0] = CMD_ACKNOWLEDGE_FAULT;
     buf[1] = 0;
     buf[2] = 0;
@@ -308,7 +289,7 @@ void GIM::create_cmd_acknowledge_fault(uint8_t buf[8]) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_retrieve_indicator(uint8_t buf[8], uint8_t indicator_id) {
+void GIM::create_cmd_retrieve_indicator(std::span<uint8_t, 8> buf, uint8_t indicator_id) {
     buf[0] = CMD_RETRIEVE_INDICATOR;
     buf[1] = indicator_id;
     buf[2] = 0;
@@ -319,7 +300,7 @@ void GIM::create_cmd_retrieve_indicator(uint8_t buf[8], uint8_t indicator_id) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_calibration(uint8_t buf[8], uint8_t calibration_type) {
+void GIM::create_cmd_calibration(std::span<uint8_t, 8> buf, uint8_t calibration_type) {
     buf[0] = CMD_CALIBRATION;
     buf[1] = calibration_type;
     buf[2] = 0;
@@ -330,7 +311,7 @@ void GIM::create_cmd_calibration(uint8_t buf[8], uint8_t calibration_type) {
     buf[7] = 0;
 }
 
-void GIM::create_cmd_update_firmware(uint8_t buf[8], uint8_t indicator_id) {
+void GIM::create_cmd_update_firmware(std::span<uint8_t, 8> buf, uint8_t indicator_id) {
     buf[0] = CMD_UPDATE_FIRMWARE;
     buf[1] = indicator_id;
     buf[2] = 0;

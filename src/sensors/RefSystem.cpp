@@ -1,6 +1,7 @@
 #include "RefSystem.hpp"
 #include "RefSystemPacketDefs.hpp"
 #include "comms/data/sendable.hpp"
+#include "utils/bytes.hpp"
 #include "utils/system_log.hpp"
 RefSystem ref; // Global instance
 
@@ -20,15 +21,6 @@ uint16_t generateCRC16(const uint8_t *data, uint32_t len) {
         CRC16 = (CRC16 >> 8) ^ CRC16Lookup[(CRC16 ^ static_cast<uint16_t>(curr)) & 0x00FF];
     }
     return CRC16;
-}
-
-static void put_u16(uint8_t *data, uint16_t value) {
-    data[0] = value & 0x00FF;
-    data[1] = value >> 8;
-}
-
-static uint16_t get_u16(const uint8_t *data) {
-    return static_cast<uint16_t>(data[0]) | (static_cast<uint16_t>(data[1]) << 8);
 }
 
 RefSystem::RefSystem() {}
@@ -101,7 +93,10 @@ bool RefSystem::write_frame(HardwareSerial &serial, uint8_t *packet, uint16_t le
         return false;
     }
 
-    uint16_t frame_data_length = get_u16(packet + 1);
+    // length >= REF_FRAME_OVERHEAD was checked above, so the header and command ID are in bounds
+    const std::span<const uint8_t, REF_FRAME_OVERHEAD> frame_start(packet, REF_FRAME_OVERHEAD);
+
+    uint16_t frame_data_length = bytes::load_le<uint16_t, 1>(frame_start);
     if (frame_data_length > REF_MAX_DATA_SIZE) {
         SystemLog.error(Subsystem::REF, "Packet Data Too Long to Send!");
         return false;
@@ -113,7 +108,7 @@ bool RefSystem::write_frame(HardwareSerial &serial, uint8_t *packet, uint16_t le
         return false;
     }
 
-    uint16_t command_id = get_u16(packet + FrameHeader::packet_size);
+    uint16_t command_id = bytes::load_le<uint16_t, FrameHeader::packet_size>(frame_start);
     if (command_id > REF_MAX_COMMAND_ID) {
         SystemLog.error(Subsystem::REF, "Invalid Ref command ID");
         return false;
@@ -187,11 +182,11 @@ bool RefSystem::write_robot_interaction(uint16_t content_id, const uint8_t *payl
     uint16_t packet_length = REF_FRAME_OVERHEAD + frame_data_length;
     uint8_t packet[REF_MAX_PACKET_SIZE] = {0};
 
-    put_u16(packet + 1, frame_data_length);
-    put_u16(packet + FrameHeader::packet_size, static_cast<uint16_t>(FrameType::ROBOT_INTERACTION));
-    put_u16(packet + 7, content_id);
-    put_u16(packet + 9, sender_id);
-    put_u16(packet + 11, receiver_id);
+    bytes::store_le<uint16_t, 1>(packet, frame_data_length);
+    bytes::store_le<uint16_t, FrameHeader::packet_size>(packet, static_cast<uint16_t>(FrameType::ROBOT_INTERACTION));
+    bytes::store_le<uint16_t, 7>(packet, content_id);
+    bytes::store_le<uint16_t, 9>(packet, sender_id);
+    bytes::store_le<uint16_t, 11>(packet, receiver_id);
 
     if (payload_length > 0) {
         memcpy(packet + 7 + RobotInteraction::header_size, payload, payload_length);
@@ -533,7 +528,7 @@ void RefSystem::read_vtm() {
             continue;
         }
 
-        uint16_t received_crc = packet[19] | (static_cast<uint16_t>(packet[20]) << 8);
+        uint16_t received_crc = bytes::load_le<uint16_t, VTM_REMOTE_CONTROL_PACKET_SIZE - 2>(packet);
         uint16_t expected_crc = generateCRC16(packet, VTM_REMOTE_CONTROL_PACKET_SIZE - 2);
         if (received_crc != expected_crc) {
             SystemLog.warn(Subsystem::REF, "[VTM] CRC failed: received=0x%04x expected=0x%04x\n", received_crc,
