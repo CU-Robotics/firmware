@@ -1,9 +1,8 @@
 #include "comms_layer.hpp"
-#include "utils/system_log.hpp"
 #include "comms/data/configuration_status_data.hpp"
 #include "comms/data/sendable.hpp"
 #include "utils/safety.hpp"
-
+#include "utils/system_log.hpp"
 
 /// @brief This resets the whole processor and kicks it back to program entry (teensy4/startup.c)
 /// @param void specify no arguments (needed in C)
@@ -14,38 +13,35 @@ extern "C" void reset_teensy(void) {
     // Register information found in the Arm-v7-m reference manual
     SCB_AIRCR = 0x05FA0004;
     // loop to catch execution while the reset occurs
-    while (1);
+    while (1)
+        ;
 }
 
 namespace Comms {
 
 CommsLayer comms_layer;
-	
-CommsLayer::CommsLayer() {
-    SystemLog.info(Subsystem::COMMS,"CommsLayer: constructed\n");
-};
 
-CommsLayer::~CommsLayer() {
-    SystemLog.info(Subsystem::COMMS,"CommsLayer: destructed\n");
-};
+CommsLayer::CommsLayer() { SystemLog.info(Subsystem::COMMS, "CommsLayer: constructed\n"); };
+
+CommsLayer::~CommsLayer() { SystemLog.info(Subsystem::COMMS, "CommsLayer: destructed\n"); };
 
 int CommsLayer::init() {
-    SystemLog.info(Subsystem::COMMS,"CommsLayer: initializing\n");
-    
+    SystemLog.info(Subsystem::COMMS, "CommsLayer: initializing\n");
+
     // hid failing is a fatal error
     bool hid_init = initialize_hid();
     if (!hid_init) {
-        SystemLog.error(Subsystem::COMMS,"CommsLayer: HIDComms init failed\n");
+        SystemLog.error(Subsystem::COMMS, "CommsLayer: HIDComms init failed\n");
         return -1;
     }
 
     // ethernet init failing is not a fatal error
     bool ethernet_init = initialize_ethernet();
     if (!ethernet_init) {
-        SystemLog.info(Subsystem::COMMS,"CommsLayer: EthernetComms init failed\n");
+        SystemLog.info(Subsystem::COMMS, "CommsLayer: EthernetComms init failed\n");
     }
 
-    SystemLog.info(Subsystem::COMMS,"CommsLayer: initialized\n");
+    SystemLog.info(Subsystem::COMMS, "CommsLayer: initialized\n");
 
     return 0;
 };
@@ -60,16 +56,18 @@ int CommsLayer::run() {
     return 0;
 };
 
-void CommsLayer::queue_data(const CommsData* data) {
+void CommsLayer::queue_data(const CommsData *data) {
     if (data == nullptr) {
-        safety::assert_or_safety_procedure(false, "CommsLayer::queue_data: Data is null");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Warning,
+                                           "CommsLayer::queue_data: Data is null");
         return;
     }
     switch (data->physical_medium) {
     case PhysicalMedium::HID:
         if (!is_hid_connected()) {
             // discard attempt to send
-            SystemLog.warn(Subsystem::COMMS,"Attempting to re-route %s to HID but HID is not connected\n", to_string(data->type_label).c_str());
+            SystemLog.warn(Subsystem::COMMS, "Attempting to re-route %s to HID but HID is not connected\n",
+                           to_string(data->type_label).c_str());
             break;
         }
         (void)m_hid_payload.add(data);
@@ -79,7 +77,8 @@ void CommsLayer::queue_data(const CommsData* data) {
         if (!is_ethernet_connected()) {
             if (data->size > HID_PACKET_PAYLOAD_SIZE) {
                 // discard attempt to send
-                SystemLog.warn(Subsystem::COMMS,"Attempting to re-route %s to HID but packet is too large\n", to_string(data->type_label).c_str());
+                SystemLog.warn(Subsystem::COMMS, "Attempting to re-route %s to HID but packet is too large\n",
+                               to_string(data->type_label).c_str());
                 break;
             }
             (void)m_hid_payload.add(data);
@@ -89,7 +88,8 @@ void CommsLayer::queue_data(const CommsData* data) {
         (void)m_ethernet_payload.add(data);
         break;
     default:
-        assert(false && "Invalid PhysicalMedium");
+        safety::assert_or_safety_procedure(false, safety::errorSeverity::Privileged, "Invalid PhysicalMedium");
+        break;
     }
 };
 
@@ -111,7 +111,7 @@ void CommsLayer::receive_packets() {
     // defaulted to true so tests can run without physical layers
     bool hid_recv = true;
     bool ethernet_recv = true;
-    
+
     // receive packets from the appropriate physical layer
     if (m_hid.is_initialized()) {
         hid_recv = m_hid.recv_packet(m_hid_incoming);
@@ -126,75 +126,57 @@ void CommsLayer::receive_packets() {
     }
     if (ethernet_recv) {
         const uint32_t rx_pkt_size = m_ethernet.get_last_recv_packet_size();
-        const uint16_t payload_size = (rx_pkt_size >= PACKET_HEADER_SIZE)
-            ? static_cast<uint16_t>(rx_pkt_size - PACKET_HEADER_SIZE)
-            : 0;
+        const uint16_t payload_size =
+            (rx_pkt_size >= PACKET_HEADER_SIZE) ? static_cast<uint16_t>(rx_pkt_size - PACKET_HEADER_SIZE) : 0;
         m_ethernet_payload.deconstruct_data(m_ethernet_incoming.payload(), payload_size);
-    }    
+    }
 };
 
-bool CommsLayer::is_ethernet_connected() {
-    return m_ethernet.is_initialized() && m_ethernet.is_connected();
-};
+bool CommsLayer::is_ethernet_connected() { return m_ethernet.is_initialized() && m_ethernet.is_connected(); };
 
-bool CommsLayer::is_hid_connected() {
-    return m_hid.is_initialized() && m_hid.is_connected();
-};
+bool CommsLayer::is_hid_connected() { return m_hid.is_initialized() && m_hid.is_connected(); };
 
 void CommsLayer::clear_outgoing_buffers() {
     m_hid_payload.clear_queues();
     m_ethernet_payload.clear_queues();
 };
 
-EthernetPacket CommsLayer::get_ethernet_outgoing() {
-    return m_ethernet_outgoing;
-};
+EthernetPacket CommsLayer::get_ethernet_outgoing() { return m_ethernet_outgoing; };
 
-HIDPacket CommsLayer::get_hid_outgoing() {
-    return m_hid_outgoing;
-};
+HIDPacket CommsLayer::get_hid_outgoing() { return m_hid_outgoing; };
 
-void CommsLayer::set_ethernet_incoming(EthernetPacket&& packet) {
-    m_ethernet_incoming = packet;
-};
+void CommsLayer::set_ethernet_incoming(EthernetPacket &&packet) { m_ethernet_incoming = packet; };
 
-void CommsLayer::set_hid_incoming(HIDPacket&& packet) {
-    m_hid_incoming = packet;
-};
+void CommsLayer::set_hid_incoming(HIDPacket &&packet) { m_hid_incoming = packet; };
 
-HiveData& CommsLayer::get_hive_data() {
-    return m_hive_data;
-};
+HiveData &CommsLayer::get_hive_data() { return m_hive_data; };
 
-void CommsLayer::set_hive_data(HiveData& data) {
-    m_hive_data = data;
-};
+void CommsLayer::set_hive_data(HiveData &data) { m_hive_data = data; };
 
-FirmwareData& CommsLayer::get_firmware_data() {
-    return m_firmware_data;
-};
+FirmwareData &CommsLayer::get_firmware_data() { return m_firmware_data; };
 
-void CommsLayer::set_firmware_data(FirmwareData& data) {
-    m_firmware_data = data;
-};
+void CommsLayer::set_firmware_data(FirmwareData &data) { m_firmware_data = data; };
 
 void CommsLayer::configure() {
     int time = millis();
     Sendable<ConfigurationStatusData> config_status_sendable;
     while (!m_hive_data.config.config_start.num_config_sections != 0) {
-        SystemLog.info(Subsystem::COMMS,"Waiting for config start packet... time since start: %d ms\n", millis() - time);
+        SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
+                       millis() - time);
         config_status_sendable.data.is_configured = 0;
         config_status_sendable.send_to_comms();
         run();
         config_loop_timer.delay_micros(5000);
     }
-    SystemLog.info(Subsystem::COMMS,"Config start packet received, expecting %d config sections\n", m_hive_data.config.config_start.num_config_sections);
+    SystemLog.info(Subsystem::COMMS, "Config start packet received, expecting %d config sections\n",
+                   m_hive_data.config.config_start.num_config_sections);
 
-    while(!m_hive_data.config.is_configured()) {
+    while (!m_hive_data.config.is_configured()) {
         config_status_sendable.data.ready_for_config = 1;
         config_status_sendable.send_to_comms();
         run();
-        SystemLog.info(Subsystem::COMMS,"Config: received %d of %d sections\n", m_hive_data.config.num_sections_received, m_hive_data.config.config_start.num_config_sections);
+        SystemLog.info(Subsystem::COMMS, "Config: received %d of %d sections\n",
+                       m_hive_data.config.num_sections_received, m_hive_data.config.config_start.num_config_sections);
         config_loop_timer.delay_micros(5000);
     }
 }
@@ -212,7 +194,7 @@ bool CommsLayer::initialize_ethernet() {
         Serial.println("Ethernet initialization failed");
         return false;
     }
-    
+
     Serial.println("Ethernet initialized successfully");
 
     return true;
@@ -264,32 +246,23 @@ void CommsLayer::print_live_data() {
 
     Serial.printf("=== LIVE COMMS STATUS ===\033[K\n");
     Serial.printf(" Status        : Eth: %s (%s) | HID: %s | Configured: %s\033[K\n",
-                  eth_init ? (eth_conn ? "CONNECTED" : "DISCONNECTED") : "OFFLINE",
-                  eth_link ? "LINK UP" : "NO LINK",
-                  hid_init ? (hid_conn ? "CONNECTED" : "DISCONNECTED") : "OFFLINE",
-                  configured ? "YES" : "NO");
+                  eth_init ? (eth_conn ? "CONNECTED" : "DISCONNECTED") : "OFFLINE", eth_link ? "LINK UP" : "NO LINK",
+                  hid_init ? (hid_conn ? "CONNECTED" : "DISCONNECTED") : "OFFLINE", configured ? "YES" : "NO");
     Serial.printf(" Network       : Jetson %u.%u.%u.%u:%u <-> Teensy %u.%u.%u.%u:%u\033[K\n",
-                  m_ethernet.get_jetson_ip()[0], m_ethernet.get_jetson_ip()[1],
-                  m_ethernet.get_jetson_ip()[2], m_ethernet.get_jetson_ip()[3],
-                  m_ethernet.get_jetson_port(),
-                  m_ethernet.get_teensy_ip()[0], m_ethernet.get_teensy_ip()[1],
-                  m_ethernet.get_teensy_ip()[2], m_ethernet.get_teensy_ip()[3],
+                  m_ethernet.get_jetson_ip()[0], m_ethernet.get_jetson_ip()[1], m_ethernet.get_jetson_ip()[2],
+                  m_ethernet.get_jetson_ip()[3], m_ethernet.get_jetson_port(), m_ethernet.get_teensy_ip()[0],
+                  m_ethernet.get_teensy_ip()[1], m_ethernet.get_teensy_ip()[2], m_ethernet.get_teensy_ip()[3],
                   m_ethernet.get_teensy_port());
     Serial.printf("----------------------------------------------------------------------\033[K\n");
     Serial.printf(" ETHERNET TX (Teensy -> Jetson)\033[K\n");
     Serial.printf("   Packets     : Sent: %lu | Failed: %lu | Rate: %6.1f Hz (%5.1f KB/s)\033[K\n",
-                  (unsigned long)tx_pkts,
-                  (unsigned long)m_ethernet.get_packets_send_failed(),
-                  tx_rate_hz, tx_rate_kbs);
+                  (unsigned long)tx_pkts, (unsigned long)m_ethernet.get_packets_send_failed(), tx_rate_hz, tx_rate_kbs);
     uint32_t last_tx_pkt_sz = m_ethernet.get_last_send_packet_size();
     uint16_t last_tx_pld_sz = m_last_ethernet_send_payload_size;
     float pld_pct = (float)last_tx_pld_sz * 100.0f / (float)ETHERNET_PACKET_PAYLOAD_SIZE;
     Serial.printf("   Packet Size : %lu B [Hdr: %lu B | Payload: %u / %lu B (%.1f%%)]\033[K\n",
-                  (unsigned long)last_tx_pkt_sz,
-                  (unsigned long)PACKET_HEADER_SIZE,
-                  (unsigned int)last_tx_pld_sz,
-                  (unsigned long)ETHERNET_PACKET_PAYLOAD_SIZE,
-                  pld_pct);
+                  (unsigned long)last_tx_pkt_sz, (unsigned long)PACKET_HEADER_SIZE, (unsigned int)last_tx_pld_sz,
+                  (unsigned long)ETHERNET_PACKET_PAYLOAD_SIZE, pld_pct);
     Serial.printf("   Staged      : High: %u | Medium: %u | Dropped: %lu\033[K\n",
                   (unsigned int)m_ethernet_payload.get_high_priority_queue_size(),
                   (unsigned int)m_ethernet_payload.get_medium_priority_queue_size(),
@@ -302,30 +275,24 @@ void CommsLayer::print_live_data() {
     Serial.printf("----------------------------------------------------------------------\033[K\n");
     Serial.printf(" ETHERNET RX (Jetson -> Teensy)\033[K\n");
     Serial.printf("   Packets     : Recv: %lu | Dropped: %lu | Rate: %6.1f Hz (%5.1f KB/s)\033[K\n",
-                  (unsigned long)rx_pkts,
-                  (unsigned long)m_ethernet.get_packets_recv_failed(),
-                  rx_rate_hz, rx_rate_kbs);
+                  (unsigned long)rx_pkts, (unsigned long)m_ethernet.get_packets_recv_failed(), rx_rate_hz, rx_rate_kbs);
     uint32_t last_rx_pkt_sz = m_ethernet.get_last_recv_packet_size();
     int32_t last_rx_err_sz = m_ethernet.get_last_recv_error_size();
     if (last_rx_pkt_sz > 0) {
-        Serial.printf("   Last Valid  : %lu B [Hdr: %lu B | Payload: %lu B]\033[K\n",
-                      (unsigned long)last_rx_pkt_sz,
+        Serial.printf("   Last Valid  : %lu B [Hdr: %lu B | Payload: %lu B]\033[K\n", (unsigned long)last_rx_pkt_sz,
                       (unsigned long)PACKET_HEADER_SIZE,
                       (unsigned long)(last_rx_pkt_sz >= PACKET_HEADER_SIZE ? last_rx_pkt_sz - PACKET_HEADER_SIZE : 0));
     } else {
         Serial.printf("   Last Valid  : None\033[K\n");
     }
     if (last_rx_err_sz != 0) {
-        Serial.printf("   Last Error  : %ld B (Expected: %lu - %lu B)\033[K\n",
-                      (long)last_rx_err_sz,
-                      (unsigned long)PACKET_HEADER_SIZE,
-                      (unsigned long)ETHERNET_PACKET_MAX_SIZE);
+        Serial.printf("   Last Error  : %ld B (Expected: %lu - %lu B)\033[K\n", (long)last_rx_err_sz,
+                      (unsigned long)PACKET_HEADER_SIZE, (unsigned long)ETHERNET_PACKET_MAX_SIZE);
     } else {
         Serial.printf("   Last Error  : None\033[K\n");
     }
     if (m_ethernet.get_last_recv_time() > 0) {
-        Serial.printf("   Last RX     : %.2f ms ago (Timeout: %lu ms)\033[K\n",
-                      (float)time_since_rx_us / 1000.0f,
+        Serial.printf("   Last RX     : %.2f ms ago (Timeout: %lu ms)\033[K\n", (float)time_since_rx_us / 1000.0f,
                       (unsigned long)(m_ethernet.get_connection_timeout() / 1000));
     } else {
         Serial.printf("   Last RX     : Never (Timeout: %lu ms)\033[K\n",
@@ -333,8 +300,7 @@ void CommsLayer::print_live_data() {
     }
     Serial.printf("----------------------------------------------------------------------\033[K\n");
     Serial.printf(" HID STATS     : Read: %llu | Sent: %llu | Failed: %llu\033[K\n",
-                  (unsigned long long)m_hid.get_packets_read(),
-                  (unsigned long long)m_hid.get_packets_sent(),
+                  (unsigned long long)m_hid.get_packets_read(), (unsigned long long)m_hid.get_packets_sent(),
                   (unsigned long long)m_hid.get_packets_failed());
     Serial.printf("   Staged      : High: %u | Medium: %u | Dropped: %lu\033[K\n",
                   (unsigned int)m_hid_payload.get_high_priority_queue_size(),
@@ -342,4 +308,4 @@ void CommsLayer::print_live_data() {
                   (unsigned long)m_hid_payload.get_dropped_record_count());
 }
 
-}   // namespace Comms
+} // namespace Comms

@@ -1,12 +1,12 @@
 #pragma once
 
-#include <Arduino.h>
-#include <SPI.h>
-#include <EventResponder.h>
-#include <cstdint>
-#include "sensors/sensor.hpp"
-#include "sensors/encoder_source.hpp"
 #include "comms/data/buff_encoder_data.hpp"
+#include "sensors/encoder_source.hpp"
+#include "sensors/sensor.hpp"
+#include <Arduino.h>
+#include <EventResponder.h>
+#include <SPI.h>
+#include <cstdint>
 
 constexpr uint32_t read_zero_pos_max_attempts = 10;
 
@@ -46,17 +46,18 @@ constexpr uint32_t MT6835_BITORDER = MSBFIRST;
 
 /// @brief Driver for the Buff-Encoder
 class BuffEncoder : public Sensor, public EncoderSource {
-public:
+  public:
     /// @brief Constructor for the BuffEncoder class
     /// @param encoder_config configuration data for the encoder
-    BuffEncoder(const Cfg::BuffEncoder& encoder_config) : Sensor(), config_data(encoder_config), comms_data(encoder_config.encoder_name) {};
+    BuffEncoder(const Cfg::BuffEncoder &encoder_config)
+        : Sensor(), config_data(encoder_config), comms_data(encoder_config.encoder_name) {};
 
     /// @brief initialize sensor
     void init() override;
-	
-	/// @copydoc AdafruitIMUSensor::request_read()
-    //void request_read() override;
-	
+
+    /// @copydoc AdafruitIMUSensor::request_read()
+    // void request_read() override;
+
     /// @brief Read via SPI the current angle of the encoder
     /// @note Returns and sets m_angle when it reads
     void read() override;
@@ -79,53 +80,53 @@ public:
     /// @brief Get the configured name of this encoder
     /// @return The name of this encoder
     inline Cfg::SensorName get_name() const { return config_data.encoder_name; }
- 
+
     /// @brief Print the data for debugging
     void print() const;
-	
-	/// @brief Prints a formatted dashboard of live Buff Encoder values
+
+    /// @brief Prints a formatted dashboard of live Buff Encoder values
     void print_live_data() override;
-	
+
     /// @brief Enables this encoder and start transfer
-	/// @param spi_event is global event handler from sensor_manager
+    /// @param spi_event is global event handler from sensor_manager
     void isr_start_transfer(EventResponderRef spi_event);
-	
+
     /// @brief Disable this encoder and send DMA cache to memory
-	/// @param spi_event is global event handler from sensor_manager
+    /// @param spi_event is global event handler from sensor_manager
     void isr_stop_transfer(EventResponderRef spi_event);
-	
+
     /// @brief Binds local dma flag with global sensor_manager flag
-	/// @param flag_ptr is shared dma flag from sensor_manager
-	void bind_dma_flag(const volatile bool* flag_ptr);
+    /// @param flag_ptr is shared dma flag from sensor_manager
+    void bind_dma_flag(const volatile bool *flag_ptr);
 
     /// @brief Compute CRC8 per MT6835 datasheet spec (poly = X^8 + X^2 + X + 1, MSB first)
-    /// @param data Pointer to the 3 bytes covering ANGLE[20:0] + STATUS[2:0] (i.e. data[2], data[3], data[4] from the angle burst read)
+    /// @param data Pointer to the 3 bytes covering ANGLE[20:0] + STATUS[2:0] (i.e. data[2], data[3], data[4] from the
+    /// angle burst read)
     /// @param len Number of bytes (should be 3 for this chip)
     /// @return Computed 8-bit CRC
-    uint8_t mt6835_crc8(const uint8_t* data, size_t len) const;
+    uint8_t mt6835_crc8(const uint8_t *data, size_t len) const;
 
-private:
-
+  private:
     /// @brief Read angle from the encoder
     float m_angle = 0.f;
 
     /// @brief Configuration data for the encoder
-    const Cfg::BuffEncoder& config_data;
+    const Cfg::BuffEncoder &config_data;
 
     /// @brief Data to be send to comms
     BuffEncoderData comms_data;
 
     /// @brief The SPI settings of the buff encoders
     static const SPISettings m_settings;
-	
-	/// @brief Buffer of transmitted data to the buff encoders
+
+    /// @brief Buffer of transmitted data to the buff encoders
     alignas(32) uint8_t tx_buffer[32]{0};
-	
-	/// @brief Buffer of recieved data from the buff encoders
+
+    /// @brief Buffer of recieved data from the buff encoders
     alignas(32) uint8_t rx_buffer[32]{0};
 
-	/// @brief Pointer to the SensorManager's active transfer flag
-    const volatile bool* shared_dma_flag = nullptr;
+    /// @brief Pointer to the SensorManager's active transfer flag
+    const volatile bool *shared_dma_flag = nullptr;
 
     // --- ZERO POS DIAGNOSTICS ---
     /// @brief used for spacing out zero alignment checks

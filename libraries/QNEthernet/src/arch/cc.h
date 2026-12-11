@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: (c) 2021-2024 Shawn Silverman <shawn@pobox.com>
+// SPDX-FileCopyrightText: (c) 2021-2026 Shawn Silverman <shawn@pobox.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // cc.h is the lwIP architecture configuration.
@@ -7,13 +7,14 @@
 #pragma once
 
 // C includes
+#if __STDC_VERSION__ < 202311L
 #include <stdalign.h>
+#endif  // C < 23
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
 
-#include <avr/pgmspace.h>
-
+#include "qnethernet/platforms/pgmspace.h"
 #include "qnethernet_opts.h"
 
 // Define this for err_to_errno()
@@ -23,16 +24,16 @@
 extern "C" {
 #endif  // __cplusplus
 
-#define LWIP_RAND() qnethernet_hal_rand()
-uint32_t qnethernet_hal_rand();
+#define LWIP_RAND() qnethernet_hal_entropy()
+uint32_t qnethernet_hal_entropy(void);
 
-#define LWIP_PLATFORM_ASSERT(x)                          \
-  do {                                                   \
-    printf("Assertion \"%s\" failed at line %d in %s\n", \
-           (x), __LINE__, __FILE__);                     \
-    fflush(NULL);                                        \
-    qnethernet_hal_stdio_flush(STDOUT_FILENO);           \
-    abort();                                             \
+#define LWIP_PLATFORM_ASSERT(x)                                \
+  do {                                                         \
+    (void)printf("Assertion \"%s\" failed at line %d in %s\n", \
+                 (x), __LINE__, __FILE__);                     \
+    (void)fflush(NULL);                                        \
+    qnethernet_hal_stdio_flush(STDOUT_FILENO);                 \
+    abort();                                                   \
   } while (0)
 void qnethernet_hal_stdio_flush(int file);
 
