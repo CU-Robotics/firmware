@@ -1,9 +1,7 @@
 #pragma once
-#include <cstring>
 #include <Arduino.h>
 
 #include "utils/timing.hpp"
-
 
 /// @brief How long to stay disarmed after gimbal power turns on, to let the motors boot.
 constexpr uint32_t GIMBAL_POWER_SETTLE_US = 3000000;
