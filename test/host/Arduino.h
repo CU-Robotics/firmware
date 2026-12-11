@@ -1,7 +1,7 @@
 /// @file Arduino.h
 /// @brief Minimal Arduino compatibility definitions for host unit tests.
-/// @details GPIO and delay calls do nothing, millis() always returns zero, and
-/// serial output is written to standard output.
+/// @details GPIO and delay calls do nothing, millis() always returns zero,
+/// micros() returns host_fake_micros, and serial output is written to standard output.
 #pragma once
 
 #include <algorithm>
@@ -58,9 +58,12 @@ uint32_t micros();
 
 #else
 
-/// @brief Provide a fixed time value for host tests.
-/// @return Always zero; elapsed time is not simulated.
-inline uint32_t micros() { return 0; }
+/// @brief Time returned by micros(), in microseconds. Tests set this to simulate elapsed time.
+inline uint32_t host_fake_micros = 0;
+
+/// @brief Provide a test-controlled time value for host tests.
+/// @return The current value of host_fake_micros, zero unless a test changes it.
+inline uint32_t micros() { return host_fake_micros; }
 
 #endif
 
