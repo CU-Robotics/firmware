@@ -11,15 +11,16 @@ concurrency:
 
 jobs:
   # Native Unity test suites using the stubs in test/host/.
+  # Built with GCC 14 to match the ARM toolchain (14.2); the runner's default c++ is older.
   host-tests:
     name: Host tests
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
       - name: Run host tests
-        run: make test
+        run: make test HOST_CXX=g++-14 HOST_CC=gcc-14
 
   # Cross-compile the Teensy 4.1 firmware with the pinned ARM toolchain.
   teensy-build:
