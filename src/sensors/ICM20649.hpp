@@ -24,6 +24,11 @@ class ICM20649 : public AdafruitIMUSensor {
     void request_read() override;
     /// @copydoc AdafruitIMUSensor::read()
     void read() override;
+
+    /// @brief Whether the IMU has gone SENSOR_STALE_READS reads without a valid reading,
+    /// or has never produced one. The gyro rates read zero while stale.
+    /// @return true if the IMU data should not be trusted
+    bool is_stale() const { return reads_since_valid >= SENSOR_STALE_READS; }
     /// @brief sends the current ICM sensor data to comms
     void send_to_comms() const override;
 
@@ -71,6 +76,14 @@ class ICM20649 : public AdafruitIMUSensor {
 
     /// @brief Flag to track if there is a pending data transfer
     bool transfer_in_progress = false;
+
+    /// @brief read() calls since the last valid reading, capped at SENSOR_STALE_READS.
+    /// Starts stale so the IMU only counts as live after a real reading.
+    uint32_t reads_since_valid = SENSOR_STALE_READS;
+
+    /// @brief Parse the latest sample into the gyro and accel members
+    /// @return true if a new valid sample was parsed, false if it was rejected or not ready
+    bool parse_reading();
 
     /// @brief multiplier to adjust acceleration to m/s
     float accel_multiplier = 1.0f;

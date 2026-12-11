@@ -4,6 +4,10 @@
 #include "comms/config_data/sensor.hpp"
 #include "controls/robot_state_array.hpp"
 
+/// @brief Consecutive read() calls without a new valid reading before a sensor counts as stale.
+/// read() runs once per main loop, so at 1 kHz this is 20 ms of missing or rejected data.
+constexpr uint32_t SENSOR_STALE_READS = 20;
+
 /// @brief Abstract class representing a sensor. All sensors should inherit from this class.
 class Sensor {
   public:

@@ -77,6 +77,11 @@ class BuffEncoder : public Sensor, public EncoderSource {
     /// @return Read angle (radians)
     inline float get_angle() const override { return m_angle; }
 
+    /// @brief Whether the encoder has gone SENSOR_STALE_READS reads without a valid reading,
+    /// or has never produced one. get_angle() then holds the last good angle, not a live one.
+    /// @return true if the angle should not be trusted
+    inline bool is_stale() const { return m_reads_since_valid >= SENSOR_STALE_READS; }
+
     /// @brief Get the configured name of this encoder
     /// @return The name of this encoder
     inline Cfg::SensorName get_name() const { return config_data.encoder_name; }
@@ -109,6 +114,13 @@ class BuffEncoder : public Sensor, public EncoderSource {
   private:
     /// @brief Read angle from the encoder
     float m_angle = 0.f;
+    /// @brief read() calls since the last valid reading, capped at SENSOR_STALE_READS.
+    /// Starts stale so the encoder only counts as live after a real reading.
+    uint32_t m_reads_since_valid = SENSOR_STALE_READS;
+
+    /// @brief Parse the last DMA response into m_angle
+    /// @return true if a new valid angle was parsed, false if it was rejected or not ready
+    bool parse_reading();
 
     /// @brief Configuration data for the encoder
     const Cfg::BuffEncoder &config_data;

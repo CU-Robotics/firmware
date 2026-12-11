@@ -42,8 +42,10 @@ void HelloRobot::init() {
 
     // initialize sensors
     sensor_manager.init(config, *estimated_state_array_interrupt_safe);
-    // Begin cycle of reading sensor data
-    sensor_manager.request_read();
+    // Begin cycle of reading sensor data. Wait for every encoder and IMU the
+    // estimators use to produce a valid reading so the estimators never start from
+    // default zeros.
+    sensor_manager.wait_for_first_read();
 
     estimator_manager.init(config.estimators, sensor_manager, can);
 
@@ -225,7 +227,8 @@ void HelloRobot::check_safety() {
 
     uint16_t reasons = safety_state.evaluate(transmitter_manager.pre_flight_check(),
                                              transmitter_manager.is_safety_mode(), Comms::comms_layer.is_configured(),
-                                             is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active);
+                                             is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active,
+                                             sensor_manager.required_sensors_stale());
 
     motors_armed = safety_state.motors_armed();
 
