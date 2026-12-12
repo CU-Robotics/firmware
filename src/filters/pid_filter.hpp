@@ -2,7 +2,6 @@
 #include <cmath>
 #include <Arduino.h>
 
-
 /// @brief PIDF filter used in controls. Gains are configurable via K
 struct PIDFilter {
     /// @brief proportional gain
@@ -23,7 +22,7 @@ struct PIDFilter {
     float setpoint = 0;
     /// @brief estimate
     float measurement = 0;
-    
+
     /// @brief whether to wrap error value
     bool wrap = false;
     /// @brief wrapping min value
@@ -38,11 +37,14 @@ struct PIDFilter {
     /// @return pidf output
     float filter(float dt, bool bound, bool wrap) {
         float error = setpoint - measurement;
-        if (error > PI && wrap) error -= 2 * PI;
-        if (error < -PI && wrap) error += 2 * PI;
+        if (error > PI && wrap)
+            error -= 2 * PI;
+        if (error < -PI && wrap)
+            error += 2 * PI;
         const bool valid_dt = dt > 0.0f && std::isfinite(dt);
         float output = (kp * error) + kf;
-        if (valid_dt) output += kd * ((error - prevError) / dt);
+        if (valid_dt)
+            output += kd * ((error - prevError) / dt);
         prevError = error;
         if (ki == 0.0f) {
             sumError = 0.0f;
@@ -50,7 +52,8 @@ struct PIDFilter {
             if (bound) {
                 static constexpr float MAX_INTEGRAL_OUTPUT = 0.25f;
                 const float previous_integral = ki * sumError;
-                const float proposed_integral = std::fmax(-MAX_INTEGRAL_OUTPUT, std::fmin(MAX_INTEGRAL_OUTPUT, ki * (sumError + error * dt)));
+                const float proposed_integral = std::fmax(
+                    -MAX_INTEGRAL_OUTPUT, std::fmin(MAX_INTEGRAL_OUTPUT, ki * (sumError + error * dt)));
                 if (!((output + proposed_integral > 1.0f && proposed_integral > previous_integral) ||
                       (output + proposed_integral < -1.0f && proposed_integral < previous_integral))) {
                     sumError = proposed_integral / ki;
@@ -60,7 +63,8 @@ struct PIDFilter {
             }
         }
         output += ki * sumError;
-        if (fabs(output) > 1.0 && bound) output /= fabs(output);
+        if (fabs(output) > 1.0 && bound)
+            output /= fabs(output);
         return output;
     }
 

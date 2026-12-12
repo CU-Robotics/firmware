@@ -24,11 +24,13 @@ MotorVelocities xdrive_mix(float x, float y, float rot, float heading) {
 }
 } // namespace controller
 
+#ifndef UNIT_TEST
+
 // Host tests compile the same calculations without the hardware controllers.
-#include "sensors/can/motor.hpp"
 #include "sensors/RefSystem.hpp"
-#include "utils/system_log.hpp"
+#include "sensors/can/motor.hpp"
 #include "utils/safety_state.hpp"
+#include "utils/system_log.hpp"
 
 namespace {
 /// @brief Unwrap a potentially wrapped error value to maintain continuity across wrap boundaries.
@@ -36,7 +38,7 @@ namespace {
 /// @param previous_error The previous control loop error value.
 /// @param config The state configuration containing wrap range information.
 /// @return The unwrapped error maintaining continuity from the previous value.
-float unwrap_controller_error(float error, float previous_error, const Cfg::State& config) {
+float unwrap_controller_error(float error, float previous_error, const Cfg::State &config) {
     if (!config.is_wrapping || config.governor_type != Cfg::StateOrder::Position) {
         // Wrapping only applies to position control, and only if the state is configured to wrap
         return error;
@@ -62,7 +64,7 @@ float unwrap_controller_error(float error, float previous_error, const Cfg::Stat
 /// @param error The error value to normalize.
 /// @param config The state configuration containing wrap range information.
 /// @return The normalized error value constrained to the wrapped position range.
-float normalize_wrapped_error(float error, const Cfg::State& config) {
+float normalize_wrapped_error(float error, const Cfg::State &config) {
     if (!config.is_wrapping || config.governor_type != Cfg::StateOrder::Position) {
         // Wrapping only applies to position control, and only if the state is configured to wrap
         return error;
@@ -85,7 +87,8 @@ float normalize_wrapped_error(float error, const Cfg::State& config) {
 }
 } // namespace
 
-void Controller::checkControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, ErrorMonitor& monitor) {
+void Controller::checkControllerError(const char *controller_name, const char *state_name, const State &reference_state,
+                                      const State &estimate_state, ErrorMonitor &monitor) {
     // Skip error checking if in safety mode (robot is not actively controlled)
     if (safety_state.is_safety_mode_active()) {
         // Reset monitor to clean slate when safety mode is active
@@ -96,13 +99,14 @@ void Controller::checkControllerError(const char* controller_name, const char* s
         return;
     }
 
-    const Cfg::State& config = reference_state.config();
+    const Cfg::State &config = reference_state.config();
     const float reference_value = get_state_error_value(reference_state);
     const float estimate_value = get_state_error_value(estimate_state);
 
     // Non-finite values indicate broken sensing/state propagation and should fail safe immediately.
     if (!std::isfinite(reference_value) || !std::isfinite(estimate_value)) {
-        handleControllerError(controller_name, state_name, reference_state, estimate_state, reference_value - estimate_value);
+        handleControllerError(controller_name, state_name, reference_state, estimate_state,
+                              reference_value - estimate_value);
         return;
     }
 
@@ -134,29 +138,29 @@ void Controller::checkControllerError(const char* controller_name, const char* s
     }
 }
 
-void Controller::handleControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, float error) {
-    const Cfg::State& config = reference_state.config();
-    safety::safety_procedure(
-        "%s: %s controller error exceeded threshold. error=%f threshold=%f",
-        controller_name,
-        state_name,
-        error,
-        config.max_controller_error
-    );
+void Controller::handleControllerError(const char *controller_name, const char *state_name,
+                                       const State &reference_state, const State &estimate_state, float error) {
+    const Cfg::State &config = reference_state.config();
+    safety::safety_procedure("%s: %s controller error exceeded threshold. error=%f threshold=%f",
+                             safety::errorSeverity::Critical, controller_name, state_name, error,
+                             config.max_controller_error);
 }
 
-void XDriveController::validate(const RobotStateArray& reference_array, const RobotStateArray& estimate_array) {
+void XDriveController::validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {
     // Our estimates of the chassis states are not accurate enough to run checks against their references.
-    // checkControllerError("XDriveController", "Chassis X", reference_array[chassis_x_state], estimate_array[chassis_x_state], chassis_x_error_monitor);
-    // checkControllerError("XDriveController", "Chassis Y", reference_array[chassis_y_state], estimate_array[chassis_y_state], chassis_y_error_monitor);
-    // checkControllerError("XDriveController", "Chassis Heading", reference_array[chassis_heading_state], estimate_array[chassis_heading_state], chassis_heading_error_monitor);
+    // checkControllerError("XDriveController", "Chassis X", reference_array[chassis_x_state],
+    // estimate_array[chassis_x_state], chassis_x_error_monitor); checkControllerError("XDriveController", "Chassis Y",
+    // reference_array[chassis_y_state], estimate_array[chassis_y_state], chassis_y_error_monitor);
+    // checkControllerError("XDriveController", "Chassis Heading", reference_array[chassis_heading_state],
+    // estimate_array[chassis_heading_state], chassis_heading_error_monitor);
 }
 
-void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& estimate_array, RobotStateArray& target_array) {
+void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                            RobotStateArray &target_array) {
     float dt = timer.delta();
 
-    Cfg::StateName drive_states[3]  = { chassis_x_state, chassis_y_state, chassis_heading_state };
-    std::shared_ptr<Motor> drive_motors[4] = { chassis_motor_1, chassis_motor_2, chassis_motor_3, chassis_motor_4 };
+    Cfg::StateName drive_states[3] = {chassis_x_state, chassis_y_state, chassis_heading_state};
+    std::shared_ptr<Motor> drive_motors[4] = {chassis_motor_1, chassis_motor_2, chassis_motor_3, chassis_motor_4};
 
     if (reference_array[Cfg::StateName::ChassisX].config().governor_type == Cfg::StateOrder::Position) {
 
@@ -213,10 +217,8 @@ void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& e
 
         // Power limiting
         float power_limit_ratio = controller::compute_power_limit_ratio(
-            ref.ref_data.robot_power_heat.buffer_energy,
-            power_buffer_controller.gains.power_buffer_threshold,
-            power_buffer_controller.gains.power_buffer_critical_threshold
-        );
+            ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
+            power_buffer_controller.gains.power_buffer_critical_threshold);
 
         float motor_outputs[4];
 
@@ -246,10 +248,11 @@ void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& e
             output[i] = pidv[i].filter(dt, false, false) * controller_config.gear_ratios.chassis_x_to_motor_rad;
         }
         pidp[2].setpoint = reference_array[Cfg::StateName::ChassisHeading].get_position();
-        pidp[2].measurement = 0;//estimate_array[Cfg::StateName::ChassisHeading].get_position();  put this back for actual chassis heading feedback control
+        pidp[2].measurement = 0; // estimate_array[Cfg::StateName::ChassisHeading].get_position();  put this back for
+                                 // actual chassis heading feedback control
         pidv[2].setpoint = reference_array[Cfg::StateName::ChassisHeading].get_velocity();
-        pidv[2].measurement = 0;//estimate_array[Cfg::StateName::ChassisHeading].get_velocity();
-        if (reference_array[Cfg::StateName::ChassisHeading].config().governor_type == Cfg::StateOrder::Position) { 
+        pidv[2].measurement = 0; // estimate_array[Cfg::StateName::ChassisHeading].get_velocity();
+        if (reference_array[Cfg::StateName::ChassisHeading].config().governor_type == Cfg::StateOrder::Position) {
             pidp[2].kp = chassis_angle_controller.gains.p;
             pidp[2].ki = chassis_angle_controller.gains.i;
             pidp[2].kd = chassis_angle_controller.gains.d;
@@ -277,10 +280,8 @@ void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& e
         motor_velocity = controller::xdrive_mix(output[0], output[1], output[2], chassis_heading);
         // Power limiting
         float power_limit_ratio = controller::compute_power_limit_ratio(
-            ref.ref_data.robot_power_heat.buffer_energy,
-            power_buffer_controller.gains.power_buffer_threshold,
-            power_buffer_controller.gains.power_buffer_critical_threshold
-        );
+            ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
+            power_buffer_controller.gains.power_buffer_critical_threshold);
 
         float motor_outputs[4];
 
@@ -296,19 +297,22 @@ void XDriveController::step(RobotStateArray& reference_array, RobotStateArray& e
             drive_motors[i]->write_motor_torque(motor_outputs[i]);
         }
     } else {
-        SystemLog.error(Subsystem::Controls,"governor type not used for xdrive controller");
+        SystemLog.error(Subsystem::Controls, "governor type not used for xdrive controller");
     }
 }
 
-void XDriveController::handleControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, float error) {
+void XDriveController::handleControllerError(const char *controller_name, const char *state_name,
+                                             const State &reference_state, const State &estimate_state, float error) {
     Controller::handleControllerError(controller_name, state_name, reference_state, estimate_state, error);
 }
 
-void YawController::validate(const RobotStateArray& reference_array, const RobotStateArray& estimate_array) {
-    checkControllerError("YawController", "Gimbal Yaw", reference_array[yaw_angle_state], estimate_array[yaw_angle_state], yaw_error_monitor);
+void YawController::validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {
+    checkControllerError("YawController", "Gimbal Yaw", reference_array[yaw_angle_state],
+                         estimate_array[yaw_angle_state], yaw_error_monitor);
 }
 
-void YawController::step(RobotStateArray& reference_array, RobotStateArray& estimate_array, RobotStateArray& target_array) {
+void YawController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                         RobotStateArray &target_array) {
     float dt = timer.delta();
     float output = 0.0;
 
@@ -316,7 +320,8 @@ void YawController::step(RobotStateArray& reference_array, RobotStateArray& esti
     pidp.ki = full_state_position_controller.gains.i;
     pidp.kd = full_state_position_controller.gains.d;
     // pidp.kf = full_state_position_controller.gains.f;
-    pidp.kf = full_state_position_controller.gains.f * reference_array[yaw_angle_state].get_acceleration() * controller_config.gear_ratios.accel_to_normalized_torque;
+    pidp.kf = full_state_position_controller.gains.f * reference_array[yaw_angle_state].get_acceleration() *
+              controller_config.gear_ratios.accel_to_normalized_torque;
 
     pidv.kp = full_state_velocity_controller.gains.p;
     pidv.ki = full_state_velocity_controller.gains.i;
@@ -343,23 +348,26 @@ void YawController::step(RobotStateArray& reference_array, RobotStateArray& esti
     yaw_motor_2->write_motor_torque(motor_outputs[1]);
 }
 
-void YawController::handleControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, float error) {
+void YawController::handleControllerError(const char *controller_name, const char *state_name,
+                                          const State &reference_state, const State &estimate_state, float error) {
     Controller::handleControllerError(controller_name, state_name, reference_state, estimate_state, error);
 }
 
-void PitchController::validate(const RobotStateArray& reference_array, const RobotStateArray& estimate_array) {
-    checkControllerError("PitchController", "Gimbal Pitch", reference_array[pitch_angle_state], estimate_array[pitch_angle_state], pitch_error_monitor);
+void PitchController::validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {
+    checkControllerError("PitchController", "Gimbal Pitch", reference_array[pitch_angle_state],
+                         estimate_array[pitch_angle_state], pitch_error_monitor);
 }
 
-void PitchController::step(RobotStateArray& reference_array, RobotStateArray& estimate_array, RobotStateArray& target_array) {
+void PitchController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                           RobotStateArray &target_array) {
     float dt = timer.delta();
     float output = 0.0;
 
     pidp.kp = full_state_position_controller.gains.p;
     pidp.ki = full_state_position_controller.gains.i;
     pidp.kd = full_state_position_controller.gains.d;
-    pidp.kf = full_state_position_controller.gains.f * sin(estimate_array[pitch_angle_state].get_position()); 
-    
+    pidp.kf = full_state_position_controller.gains.f * sin(estimate_array[pitch_angle_state].get_position());
+
     pidv.kp = full_state_velocity_controller.gains.p;
     pidv.ki = full_state_velocity_controller.gains.i;
     pidv.kd = full_state_velocity_controller.gains.d;
@@ -374,7 +382,7 @@ void PitchController::step(RobotStateArray& reference_array, RobotStateArray& es
     output += pidv.filter(dt, true, false);
     output = std::clamp(output, -1.0f, 1.0f);
 
-    float motor_outputs[2]; 
+    float motor_outputs[2];
 
     motor_outputs[0] = controller_config.gear_ratios.motor1_direction * output;
     motor_outputs[1] = controller_config.gear_ratios.motor2_direction * output;
@@ -383,15 +391,18 @@ void PitchController::step(RobotStateArray& reference_array, RobotStateArray& es
     pitch_motor_2->write_motor_torque(motor_outputs[1]);
 }
 
-void PitchController::handleControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, float error) {
+void PitchController::handleControllerError(const char *controller_name, const char *state_name,
+                                            const State &reference_state, const State &estimate_state, float error) {
     Controller::handleControllerError(controller_name, state_name, reference_state, estimate_state, error);
 }
 
-void FlywheelController::validate(const RobotStateArray& reference_array, const RobotStateArray& estimate_array) {
-    // checkControllerError("FlywheelController", "Flywheels", reference_array[flywheel_velocity_state], estimate_array[flywheel_velocity_state], flywheel_error_monitor);
+void FlywheelController::validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {
+    // checkControllerError("FlywheelController", "Flywheels", reference_array[flywheel_velocity_state],
+    // estimate_array[flywheel_velocity_state], flywheel_error_monitor);
 }
 
-void FlywheelController::step(RobotStateArray& reference_array, RobotStateArray& estimate_array, RobotStateArray& target_array) {
+void FlywheelController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                              RobotStateArray &target_array) {
     float dt = timer.delta();
 
     pid_high.kp = high_level_velocity_controller.gains.p;
@@ -402,9 +413,10 @@ void FlywheelController::step(RobotStateArray& reference_array, RobotStateArray&
     pid_high.setpoint = reference_array[flywheel_velocity_state].get_velocity();
     pid_high.measurement = estimate_array[flywheel_velocity_state].get_velocity();
 
-    float target_motor_velocity = pid_high.filter(dt, false, false) * controller_config.gear_ratios.ball_to_flywheel_rad;
-    
-    std::shared_ptr<Motor> flywheel_motors[3] = { flywheel_motor_1, flywheel_motor_2, flywheel_motor_3 };
+    float target_motor_velocity =
+        pid_high.filter(dt, false, false) * controller_config.gear_ratios.ball_to_flywheel_rad;
+
+    std::shared_ptr<Motor> flywheel_motors[3] = {flywheel_motor_1, flywheel_motor_2, flywheel_motor_3};
 
     for (int i = 0; i < num_flywheel_motors; i++) {
         pid_low.kp = low_level_velocity_controller.gains.p;
@@ -423,15 +435,18 @@ void FlywheelController::step(RobotStateArray& reference_array, RobotStateArray&
     }
 }
 
-void FlywheelController::handleControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, float error) {
+void FlywheelController::handleControllerError(const char *controller_name, const char *state_name,
+                                               const State &reference_state, const State &estimate_state, float error) {
     Controller::handleControllerError(controller_name, state_name, reference_state, estimate_state, error);
 }
 
-void FeederController::validate(const RobotStateArray& reference_array, const RobotStateArray& estimate_array) {
-    // checkControllerError("FeederController", "Feeder", reference_array[feeder_position_state], estimate_array[feeder_position_state], feeder_error_monitor);
+void FeederController::validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {
+    // checkControllerError("FeederController", "Feeder", reference_array[feeder_position_state],
+    // estimate_array[feeder_position_state], feeder_error_monitor);
 }
 
-void FeederController::step(RobotStateArray& reference_array, RobotStateArray& estimate_array, RobotStateArray& target_array) {
+void FeederController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                            RobotStateArray &target_array) {
     float dt = timer.delta();
     pidp.kp = full_state_position_controller.gains.p;
     pidp.ki = full_state_position_controller.gains.i;
@@ -452,20 +467,25 @@ void FeederController::step(RobotStateArray& reference_array, RobotStateArray& e
     feeder_motor->write_motor_torque(output);
 }
 
-void FeederController::handleControllerError(const char* controller_name, const char* state_name, const State& reference_state, const State& estimate_state, float error) {
+void FeederController::handleControllerError(const char *controller_name, const char *state_name,
+                                             const State &reference_state, const State &estimate_state, float error) {
     Controller::handleControllerError(controller_name, state_name, reference_state, estimate_state, error);
 }
 
-void LowerFeederController::validate(const RobotStateArray& reference_array, const RobotStateArray& estimate_array) {
-    // checkControllerError("LowerFeederController", "Lower Feeder", reference_array[lower_feeder_position_state], estimate_array[lower_feeder_position_state], lower_feeder_error_monitor);
+void LowerFeederController::validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {
+    // checkControllerError("LowerFeederController", "Lower Feeder", reference_array[lower_feeder_position_state],
+    // estimate_array[lower_feeder_position_state], lower_feeder_error_monitor);
 }
 
-void LowerFeederController::step(RobotStateArray& reference_array, RobotStateArray& estimate_array, RobotStateArray& target_array) {
+void LowerFeederController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                                 RobotStateArray &target_array) {
     float dt = timer.delta();
     upper_pidp.kp = upper_position_controller.gains.p;
     upper_pidp.ki = upper_position_controller.gains.i;
     upper_pidp.kd = upper_position_controller.gains.d;
-    upper_pidp.kf = upper_position_controller.gains.f * upper_feeder_reference_state[upper_feeder_position_state].get_acceleration() * controller_config.gear_ratios.upper_accel_to_normalized_torque;
+    upper_pidp.kf = upper_position_controller.gains.f *
+                    upper_feeder_reference_state[upper_feeder_position_state].get_acceleration() *
+                    controller_config.gear_ratios.upper_accel_to_normalized_torque;
 
     upper_pidv.kp = upper_velocity_controller.gains.p;
     upper_pidv.ki = upper_velocity_controller.gains.i;
@@ -475,7 +495,9 @@ void LowerFeederController::step(RobotStateArray& reference_array, RobotStateArr
     lower_pidp.kp = lower_position_controller.gains.p;
     lower_pidp.ki = lower_position_controller.gains.i;
     lower_pidp.kd = lower_position_controller.gains.d;
-    lower_pidp.kf = lower_position_controller.gains.f * reference_array[upper_feeder_position_state].get_acceleration() * controller_config.gear_ratios.lower_accel_to_normalized_torque;
+    lower_pidp.kf = lower_position_controller.gains.f *
+                    reference_array[upper_feeder_position_state].get_acceleration() *
+                    controller_config.gear_ratios.lower_accel_to_normalized_torque;
 
     lower_pidv.kp = lower_velocity_controller.gains.p;
     lower_pidv.ki = lower_velocity_controller.gains.i;
@@ -490,7 +512,10 @@ void LowerFeederController::step(RobotStateArray& reference_array, RobotStateArr
     float upper_target_pos = upper_target[upper_feeder_position_state].get_position();
     float lower_target_pos = target_array[upper_feeder_position_state].get_position();
 
-    // Serial.printf("upper target: %f, lower target: %f, upper pos: %f, lower pos: %f, upper reference: %f, lower reference: %f\n", upper_target_pos, lower_target_pos, upper_pos, lower_pos, upper_feeder_reference_state[upper_feeder_position_state].get_position(), reference_array[lower_feeder_position_state].get_position());
+    // Serial.printf("upper target: %f, lower target: %f, upper pos: %f, lower pos: %f, upper reference: %f, lower
+    // reference: %f\n", upper_target_pos, lower_target_pos, upper_pos, lower_pos,
+    // upper_feeder_reference_state[upper_feeder_position_state].get_position(),
+    // reference_array[lower_feeder_position_state].get_position());
 
     if (upper_target_pos > lower_target_pos) {
         upper_target_pos--;
@@ -533,12 +558,16 @@ void LowerFeederController::step(RobotStateArray& reference_array, RobotStateArr
     float lower_output = (lower_outputp + lower_outputv) * controller_config.gear_ratios.lower_feeder_direction;
     lower_output = std::clamp(lower_output, -1.0f, 1.0f);
 
-    // Serial.printf("Feeder Velocity Setpoint: %f, Measurement: %f, output: %f\n", lower_pidv.setpoint, lower_pidv.measurement, output);
-    // Serial.printf("lower feeder reference position: %f, reference velocity: %f, estimate position: %f, estimate velocity: %f\n",
-    //                 reference_array[lower_feeder_position_state].get_position(), reference_array[lower_feeder_position_state].get_velocity(),
-    //                 estimate_array[lower_feeder_position_state].get_position(), estimate_array[lower_feeder_position_state].get_velocity());
+    // Serial.printf("Feeder Velocity Setpoint: %f, Measurement: %f, output: %f\n", lower_pidv.setpoint,
+    // lower_pidv.measurement, output); Serial.printf("lower feeder reference position: %f, reference velocity: %f,
+    // estimate position: %f, estimate velocity: %f\n",
+    //                 reference_array[lower_feeder_position_state].get_position(),
+    //                 reference_array[lower_feeder_position_state].get_velocity(),
+    //                 estimate_array[lower_feeder_position_state].get_position(),
+    //                 estimate_array[lower_feeder_position_state].get_velocity());
     upper_feeder_motor->write_motor_torque(upper_output);
 
     near_feeder_motor->write_motor_torque(lower_output);
     far_feeder_motor->write_motor_torque(-lower_output);
 }
+#endif // UNIT_TEST
