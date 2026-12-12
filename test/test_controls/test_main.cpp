@@ -178,6 +178,24 @@ void test_zero_power_limit_zeros_all_motors(void) {
     }
 }
 
+void test_xdrive_friction_assists_only_the_driven_wheels() {
+    const auto targets = xdrive_mix(3.0f, 0.0f, 0.0f, 0.0f);
+    constexpr std::array<float, 4> expected = {0.0f, 0.1f, 0.0f, -0.2f};
+    for (size_t i = 0; i < targets.size(); ++i) {
+        TEST_ASSERT_FLOAT_WITHIN(
+            1e-6f, expected[i], controller::xdrive_friction_feedforward(targets[i], 0.0f, 0.1f, 0.2f));
+    }
+}
+
+void test_xdrive_friction_fades_before_tracking_and_braking() {
+    using controller::xdrive_friction_feedforward;
+    TEST_ASSERT_FLOAT_WITHIN(1e-6f, 0.05f, xdrive_friction_feedforward(3.0f, 2.5f, 0.1f, 0.2f));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, xdrive_friction_feedforward(3.0f, 3.0f, 0.1f, 0.2f));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, xdrive_friction_feedforward(-3.0f, -4.0f, 0.1f, 0.2f));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, xdrive_friction_feedforward(-0.05f, 0.0f, 0.1f, 0.2f));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, xdrive_friction_feedforward(3.0f, 0.0f, 0.0f, 0.2f));
+}
+
 void setup() {
     delay(2000);
     UNITY_BEGIN();
@@ -197,6 +215,8 @@ void setup() {
     RUN_TEST(test_xdrive_pure_x_at_90deg_heading);
     RUN_TEST(test_xdrive_opposite_motor_pairs_negate);
     RUN_TEST(test_xdrive_motor_index_mapping);
+    RUN_TEST(test_xdrive_friction_assists_only_the_driven_wheels);
+    RUN_TEST(test_xdrive_friction_fades_before_tracking_and_braking);
 
     RUN_TEST(test_feeder_direction_forward);
     RUN_TEST(test_feeder_direction_reverse);

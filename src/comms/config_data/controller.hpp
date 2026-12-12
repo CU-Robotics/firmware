@@ -166,6 +166,20 @@ struct SubController {
     SubControllerType sub_controller_type = SubControllerType::UnsetSubControllerType;
 };
 
+/// @brief Breakaway effort in each motor direction, as a fraction of its full current command.
+struct WheelFriction {
+    float positive = 0.0f; ///< Magnitude for positive motor rotation.
+    float negative = 0.0f; ///< Magnitude for negative motor rotation.
+};
+
+/// @brief Optional static-friction compensation for the four X-drive wheel roles.
+struct XDriveFriction {
+    WheelFriction front_right; ///< Chassis front right.
+    WheelFriction back_right;  ///< Chassis back right.
+    WheelFriction back_left;   ///< Chassis back left.
+    WheelFriction front_left;  ///< Chassis front left.
+};
+
 /// @brief Controller configuration struct. This struct contains all the configuration data for a controller, including
 /// the specific motors and states that it uses, as well as the subcontrollers that it uses and their gains.
 struct Controller : Comms::CommsData {
@@ -184,6 +198,8 @@ struct Controller : Comms::CommsData {
     GearRatios gear_ratios;
     /// @brief The type of this controller, as defined by the ControllerType enum
     ControllerType controller_type = ControllerType::UnsetControllerType;
+    /// @brief Per-wheel breakaway effort; zero leaves the existing wheel control unchanged.
+    XDriveFriction xdrive_friction;
 
     /// @brief Get the subcontroller of this controller with the given type
     /// @param type The type of the subcontroller, as defined by the SubControllerType enum

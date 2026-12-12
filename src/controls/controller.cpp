@@ -22,6 +22,19 @@ MotorVelocities xdrive_mix(float x, float y, float rot, float heading) {
         -x * cosine - y * sine + rot,
     }};
 }
+
+float xdrive_friction_feedforward(float target, float measured, float positive, float negative) {
+    constexpr float TARGET_DEADBAND = 0.1f; // rad/s, approximately one C620 feedback RPM
+    constexpr float BLEND_SPEED = 1.0f;     // rad/s of demand above deadband and remaining speed error
+    const float magnitude = target > 0.0f ? positive : negative;
+    if (magnitude == 0.0f || std::abs(target) <= TARGET_DEADBAND)
+        return 0.0f;
+
+    const float direction = target > 0.0f ? 1.0f : -1.0f;
+    const float aiding_error = direction * (target - measured);
+    const float blend = std::clamp(std::min(std::abs(target) - TARGET_DEADBAND, aiding_error) / BLEND_SPEED, 0.0f, 1.0f);
+    return direction * magnitude * blend;
+}
 } // namespace controller
 
 #ifndef UNIT_TEST
@@ -160,7 +173,6 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
     float dt = timer.delta();
 
     Cfg::StateName drive_states[3] = {chassis_x_state, chassis_y_state, chassis_heading_state};
-    std::shared_ptr<Motor> drive_motors[4] = {chassis_motor_1, chassis_motor_2, chassis_motor_3, chassis_motor_4};
 
     if (reference_array[Cfg::StateName::ChassisX].config().governor_type == Cfg::StateOrder::Position) {
 
@@ -212,28 +224,6 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
         outputv[2] = pidv[2].filter(dt, false, false);
         output[2] = (outputp[2] + outputv[2]) * controller_config.gear_ratios.chassis_rad_to_motor_rad;
 
-        float chassis_heading = estimate_array[Cfg::StateName::ChassisHeading].get_position();
-        motor_velocity = controller::xdrive_mix(output[0], output[1], output[2], chassis_heading);
-
-        // Power limiting
-        float power_limit_ratio = controller::compute_power_limit_ratio(
-            ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
-            power_buffer_controller.gains.power_buffer_critical_threshold);
-
-        float motor_outputs[4];
-
-        // Low level velocity controller
-        for (int i = 0; i < 4; i++) {
-            PIDFilter pid;
-            pid.setpoint = motor_velocity[i];
-            pid.measurement = drive_motors[i]->get_state().speed;
-            pid.kp = low_level_velocity_controller.gains.p;
-            pid.ki = low_level_velocity_controller.gains.i;
-            pid.kd = low_level_velocity_controller.gains.d;
-            motor_outputs[i] = pid.filter(dt, true, false) * power_limit_ratio;
-            drive_motors[i]->write_motor_torque(motor_outputs[i]);
-        }
-
     } else if (reference_array[Cfg::StateName::ChassisX].config().governor_type == Cfg::StateOrder::Velocity) {
 
         // High level velocity controller
@@ -274,30 +264,31 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
         outputv[2] = pidv[2].filter(dt, false, false);
         output[2] = (outputp[2] + outputv[2]) * controller_config.gear_ratios.chassis_rad_to_motor_rad;
 
-        float chassis_heading = estimate_array[Cfg::StateName::ChassisHeading].get_position();
-
-        // Convert to motor velocities
-        motor_velocity = controller::xdrive_mix(output[0], output[1], output[2], chassis_heading);
-        // Power limiting
-        float power_limit_ratio = controller::compute_power_limit_ratio(
-            ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
-            power_buffer_controller.gains.power_buffer_critical_threshold);
-
-        float motor_outputs[4];
-
-        // Low level velocity controller
-        for (int i = 0; i < 4; i++) {
-            PIDFilter pid;
-            pid.setpoint = motor_velocity[i];
-            pid.measurement = drive_motors[i]->get_state().speed;
-            pid.kp = low_level_velocity_controller.gains.p;
-            pid.ki = low_level_velocity_controller.gains.i;
-            pid.kd = low_level_velocity_controller.gains.d;
-            motor_outputs[i] = pid.filter(dt, true, false) * power_limit_ratio;
-            drive_motors[i]->write_motor_torque(motor_outputs[i]);
-        }
     } else {
         SystemLog.error(Subsystem::Controls, "governor type not used for xdrive controller");
+        return;
+    }
+
+    const float heading = estimate_array[Cfg::StateName::ChassisHeading].get_position();
+    const auto motor_velocity = controller::xdrive_mix(output[0], output[1], output[2], heading);
+    const float power_limit_ratio = controller::compute_power_limit_ratio(
+        ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
+        power_buffer_controller.gains.power_buffer_critical_threshold);
+    Motor *const drive_motors[] = {chassis_motor_1.get(), chassis_motor_2.get(), chassis_motor_3.get(),
+                                 chassis_motor_4.get()};
+    const auto &friction = controller_config.xdrive_friction;
+    const Cfg::WheelFriction *const wheel_friction[] = {&friction.front_right, &friction.back_right,
+                                                       &friction.back_left, &friction.front_left};
+    for (size_t i = 0; i < motor_velocity.size(); ++i) {
+        PIDFilter pid;
+        pid.setpoint = motor_velocity[i];
+        pid.measurement = drive_motors[i]->get_state().speed;
+        pid.kp = low_level_velocity_controller.gains.p;
+        pid.ki = low_level_velocity_controller.gains.i;
+        pid.kd = low_level_velocity_controller.gains.d;
+        pid.kf = controller::xdrive_friction_feedforward(pid.setpoint, pid.measurement, wheel_friction[i]->positive,
+                                                        wheel_friction[i]->negative);
+        drive_motors[i]->write_motor_torque(pid.filter(dt, true, false) * power_limit_ratio);
     }
 }
 

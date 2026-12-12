@@ -23,6 +23,14 @@ float compute_power_limit_ratio(float buffer, float limit_thresh, float critical
 /// @param heading Chassis heading relative to the translation reference frame, in radians.
 /// @return Unclamped, unnormalized motor velocity targets in controller motor index order [0, 1, 2, 3].
 MotorVelocities xdrive_mix(float x, float y, float rot, float heading);
+
+/// @brief Compute signed breakaway effort for an X-drive wheel.
+/// @param target Requested motor velocity in rad/s.
+/// @param measured Measured motor velocity in rad/s.
+/// @param positive Breakaway effort magnitude for positive motor rotation.
+/// @param negative Breakaway effort magnitude for negative motor rotation.
+/// @return Normalized effort, zero at idle or when the wheel does not need help in the requested direction.
+float xdrive_friction_feedforward(float target, float measured, float positive, float negative);
 } // namespace controller
 
 // Host tests exercise the calculations without Teensy hardware dependencies.
@@ -175,8 +183,6 @@ struct XDriveController : public Controller {
     float outputv[4];
     /// @brief combined outputs of the pid position and velocity controllers
     float output[4];
-    /// @brief target motor velocity
-    controller::MotorVelocities motor_velocity;
 
     /// @brief front left chassis motor
     std::shared_ptr<Motor> chassis_motor_1; // front left

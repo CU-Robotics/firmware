@@ -50,6 +50,11 @@ void HiveData::set_data(CommsData *data) {
         break;
     }
     case TypeLabel::ControllerConfig: {
+        if (data->size != sizeof(Cfg::Controller)) {
+            Serial.printf("Controller config size mismatch: received %u, expected %u\n",
+                          static_cast<unsigned>(data->size), static_cast<unsigned>(sizeof(Cfg::Controller)));
+            break;
+        }
         Cfg::Controller *controller = static_cast<Cfg::Controller *>(data);
         config.controllers.push_back(*controller);
         config.num_sections_received++;
