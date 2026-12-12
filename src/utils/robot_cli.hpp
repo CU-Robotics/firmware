@@ -26,6 +26,7 @@ class RobotCLI {
         COMMS,
 #ifdef DEBUG
         PITCH_TUNING,
+        XY_TUNING,
 #endif
     };
     /// @brief number of live views allowed at once
@@ -96,6 +97,10 @@ class RobotCLI {
 #ifdef DEBUG
     /// @brief Show or change the active pitch position integral gain.
     void cmd_pitch_i();
+    /// @brief Show or change the shared XY velocity integral gain.
+    void cmd_xy_i();
+    /// @brief Show XY velocity tracking and the contribution from each integrator.
+    void render_xy_tuning() const;
 #endif
     /// @brief handles case where live command is used
     void render_live_view();

@@ -4,6 +4,7 @@
 void ControllerManager::init(const std::vector<Cfg::Controller> &controller_configurations, CANManager &can,
                              const std::vector<Cfg::State> &state_config) {
     pitch_controller = nullptr;
+    xdrive_controller = nullptr;
     controllers.clear();
     available_motors.clear();
     for (size_t i = 0; i < static_cast<size_t>(Cfg::MotorName::MotorNameCount); i++) {
@@ -24,6 +25,7 @@ void ControllerManager::init_controller(const Cfg::Controller &controller_config
         break;
     case Cfg::ControllerType::XDriveController:
         controllers.push_back(std::make_unique<XDriveController>(controller_config, can, available_motors));
+        xdrive_controller = static_cast<XDriveController *>(controllers.back().get());
         break;
     case Cfg::ControllerType::YawController:
         controllers.push_back(std::make_unique<YawController>(controller_config, can, available_motors));
@@ -49,9 +51,11 @@ void ControllerManager::init_controller(const Cfg::Controller &controller_config
     }
 }
 
-void ControllerManager::reset_pitch_controller() {
+void ControllerManager::reset_motion_integrators() {
     if (pitch_controller)
         pitch_controller->reset();
+    if (xdrive_controller)
+        xdrive_controller->reset_xy_velocity_integral();
 }
 
 #ifdef DEBUG
@@ -65,6 +69,19 @@ bool ControllerManager::set_pitch_position_i_gain(float gain) {
     if (!pitch_controller)
         return false;
     pitch_controller->set_position_i_gain(gain);
+    return true;
+}
+
+std::optional<XDriveController::XYVelocityIntegral> ControllerManager::xy_velocity_integral() const {
+    if (!xdrive_controller)
+        return std::nullopt;
+    return xdrive_controller->xy_velocity_integral();
+}
+
+bool ControllerManager::set_xy_velocity_i_gain(float gain) {
+    if (!xdrive_controller)
+        return false;
+    xdrive_controller->set_xy_velocity_i_gain(gain);
     return true;
 }
 #endif

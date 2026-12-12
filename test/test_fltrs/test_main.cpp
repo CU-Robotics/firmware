@@ -134,6 +134,19 @@ void test_integral_respects_output_limits() {
     TEST_ASSERT_FLOAT_WITHIN(1e-5f, -0.25f, pid.filter(1.0f, true, false));
 }
 
+void test_integral_limit_does_not_clamp_unbounded_output() {
+    PIDFilter pid;
+    pid.ki = 1.0f;
+    pid.setpoint = 1.0f;
+    pid.kf = 3.0f;
+    constexpr float limit = 0.25f;
+
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 3.25f, pid.filter(10.0f, false, false, limit));
+    pid.setpoint = -1.0f;
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 3.125f, pid.filter(0.125f, false, false, limit));
+    TEST_ASSERT_FLOAT_WITHIN(1e-5f, 2.75f, pid.filter(10.0f, false, false, limit));
+}
+
 void test_invalid_dt_preserves_integral_and_skips_derivative() {
     PIDFilter pid;
     pid.ki = 1.0f;
@@ -162,6 +175,7 @@ void setup() {
     RUN_TEST(test_feedforward);
     RUN_TEST(test_integral_accumulates_until_disabled);
     RUN_TEST(test_integral_respects_output_limits);
+    RUN_TEST(test_integral_limit_does_not_clamp_unbounded_output);
     RUN_TEST(test_invalid_dt_preserves_integral_and_skips_derivative);
 
     // Low Pass tests

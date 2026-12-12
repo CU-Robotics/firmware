@@ -189,7 +189,7 @@ void HelloRobot::update_controls() {
 
     if (transmitter_manager.mode_changed()) {
         governor->set_reference_array(*estimated_state_array);
-        controller_manager.reset_pitch_controller();
+        controller_manager.reset_motion_integrators();
     }
 
     apply_fast_mode();
@@ -235,7 +235,7 @@ void HelloRobot::check_safety() {
         can.write();
     } else {
         can.zero_all_motors();
-        controller_manager.reset_pitch_controller();
+        controller_manager.reset_motion_integrators();
         hold_feeder_position();
     }
 

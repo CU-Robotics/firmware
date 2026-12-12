@@ -13,6 +13,8 @@ class ControllerManager {
     std::vector<std::unique_ptr<Controller>> controllers;
     /// @brief Non-owning pointer to the active pitch controller, if configured.
     PitchController *pitch_controller = nullptr;
+    /// @brief Non-owning pointer to the active X-drive controller, if configured.
+    XDriveController *xdrive_controller = nullptr;
 
     /// @brief List of motors that are available to be used by controllers.
     //  This is used to make sure that two controllers cant write to the same motor
@@ -36,8 +38,8 @@ class ControllerManager {
     void init_controller(const Cfg::Controller &controller_config, CANManager &_can,
                          const std::vector<Cfg::State> &state_config);
 
-    /// @brief Reset pitch integrators and timer if a pitch controller is configured.
-    void reset_pitch_controller();
+    /// @brief Clear pitch and XY velocity integrators on mode changes or when motors are disarmed.
+    void reset_motion_integrators();
 
 #ifdef DEBUG
     /// @brief Read the active pitch position integral gain.
@@ -48,6 +50,15 @@ class ControllerManager {
     /// @param gain New position-loop integral gain.
     /// @return Whether a pitch controller is configured.
     bool set_pitch_position_i_gain(float gain);
+
+    /// @brief Read the XY velocity integral gain and per-axis contributions.
+    /// @return Snapshot, or nullopt if no X-drive controller is configured.
+    std::optional<XDriveController::XYVelocityIntegral> xy_velocity_integral() const;
+
+    /// @brief Change the active XY velocity integral gain.
+    /// @param gain Shared gain for X and Y.
+    /// @return Whether an X-drive controller is configured.
+    bool set_xy_velocity_i_gain(float gain);
 #endif
 
     /// @brief Steps all controllers in the controller manager. This should be called every control loop iteration

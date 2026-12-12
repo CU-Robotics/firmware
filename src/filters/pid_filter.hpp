@@ -34,8 +34,9 @@ struct PIDFilter {
     /// @param dt delta time
     /// @param bound bound from -1 to 1
     /// @param wrap wrap at 2*pi
+    /// @param max_integral_output Absolute I-term limit; zero uses 0.25 for bounded output or no limit otherwise.
     /// @return pidf output
-    float filter(float dt, bool bound, bool wrap) {
+    float filter(float dt, bool bound, bool wrap, float max_integral_output = 0.0f) {
         float error = setpoint - measurement;
         if (error > PI && wrap)
             error -= 2 * PI;
@@ -49,13 +50,14 @@ struct PIDFilter {
         if (ki == 0.0f) {
             sumError = 0.0f;
         } else if (valid_dt) {
-            if (bound) {
-                static constexpr float MAX_INTEGRAL_OUTPUT = 0.25f;
+            if (bound && max_integral_output == 0.0f)
+                max_integral_output = 0.25f;
+            if (max_integral_output > 0.0f) {
                 const float previous_integral = ki * sumError;
                 const float proposed_integral = std::fmax(
-                    -MAX_INTEGRAL_OUTPUT, std::fmin(MAX_INTEGRAL_OUTPUT, ki * (sumError + error * dt)));
-                if (!((output + proposed_integral > 1.0f && proposed_integral > previous_integral) ||
-                      (output + proposed_integral < -1.0f && proposed_integral < previous_integral))) {
+                    -max_integral_output, std::fmin(max_integral_output, ki * (sumError + error * dt)));
+                if (!bound || !((output + proposed_integral > 1.0f && proposed_integral > previous_integral) ||
+                                (output + proposed_integral < -1.0f && proposed_integral < previous_integral))) {
                     sumError = proposed_integral / ki;
                 }
             } else {

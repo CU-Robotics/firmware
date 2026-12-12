@@ -183,7 +183,7 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
             pidv[i].kf = reference_array[drive_states[i]].get_velocity();
 
             outputp[i] = pidp[i].filter(dt, false, false);
-            outputv[i] = pidv[i].filter(dt, false, false);
+            outputv[i] = pidv[i].filter(dt, false, false, XY_VELOCITY_INTEGRAL_LIMIT);
             output[i] = (outputp[i] + outputv[i]) * controller_config.gear_ratios.chassis_x_to_motor_rad;
         }
         pidp[2].setpoint = reference_array[Cfg::StateName::ChassisHeading].get_position();
@@ -245,7 +245,8 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
 
             pidv[i].setpoint = reference_array[drive_states[i]].get_velocity();
             pidv[i].measurement = estimate_array[drive_states[i]].get_velocity();
-            output[i] = pidv[i].filter(dt, false, false) * controller_config.gear_ratios.chassis_x_to_motor_rad;
+            output[i] = pidv[i].filter(dt, false, false, XY_VELOCITY_INTEGRAL_LIMIT) *
+                        controller_config.gear_ratios.chassis_x_to_motor_rad;
         }
         pidp[2].setpoint = reference_array[Cfg::StateName::ChassisHeading].get_position();
         pidp[2].measurement = 0; // estimate_array[Cfg::StateName::ChassisHeading].get_position();  put this back for

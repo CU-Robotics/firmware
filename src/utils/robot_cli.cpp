@@ -100,6 +100,9 @@ void RobotCLI::render_live_view() {
                 Serial.printf("Error (reference - estimate): %.5f rad  Position I gain: %.6f\033[K\n", reference - estimate, *gain);
                 break;
             }
+            case LiveMode::XY_TUNING:
+                render_xy_tuning();
+                break;
 #endif
 
             default:
@@ -169,6 +172,7 @@ void RobotCLI::parse_serial_stream() {
                 {"comms", &RobotCLI::cmd_comms},
 #ifdef DEBUG
                 {"pitch_i", &RobotCLI::cmd_pitch_i},
+                {"xy_i", &RobotCLI::cmd_xy_i},
 #endif
             };
 
@@ -241,6 +245,7 @@ void RobotCLI::cmd_help() {
     Serial.println("                comms           : Real-time ethernet/HID packet metrics and connection status");
 #ifdef DEBUG
     Serial.println("                pitch           : Pitch target, reference, estimate, error, and position I gain");
+    Serial.println("                xy              : X/Y velocity tracking and integral contributions");
 #endif
     Serial.println();
     Serial.println("       comms");
@@ -268,6 +273,13 @@ void RobotCLI::cmd_help() {
     Serial.println("              CLI changes are temporary. To persist, set the Pitch Controller's");
     Serial.println("              Full State Position Controller Gains.i in the Hive config.");
     Serial.println();
+    Serial.println("       xy_i [gain 0..2]");
+    Serial.println("              Shows or changes the shared X/Y velocity I gain (debug only).");
+    Serial.println("              Changing the gain clears both integrators. Use live xy to monitor them.");
+    Serial.println("              Each I term is capped at +/-0.25 m/s before motor mixing.");
+    Serial.println("              CLI changes are temporary. To persist, set X/Y Velocity Controller");
+    Serial.println("              Gains.i in the Hive config.");
+    Serial.println();
 #endif
     Serial.println("       help");
     Serial.println("              Displays this manual.");
@@ -275,6 +287,19 @@ void RobotCLI::cmd_help() {
 void RobotCLI::cmd_comms() { Comms::comms_layer.print_live_data(); }
 
 #ifdef DEBUG
+namespace {
+std::optional<float> parse_integral_gain(const char *token) {
+    errno = 0;
+    char *end = nullptr;
+    const float gain = std::strtof(token, &end);
+    if (end == token || *end != '\0' || std::strspn(token, "0123456789+-.eE") != static_cast<size_t>(end - token) ||
+        errno == ERANGE || !std::isfinite(gain) || gain < 0.0f || gain > 2.0f || strtok(nullptr, " ") != nullptr) {
+        return std::nullopt;
+    }
+    return gain;
+}
+} // namespace
+
 void RobotCLI::cmd_pitch_i() {
     const char *token = strtok(nullptr, " ");
     if (!token) {
@@ -286,19 +311,63 @@ void RobotCLI::cmd_pitch_i() {
         return;
     }
 
-    errno = 0;
-    char *end = nullptr;
-    const float gain = std::strtof(token, &end);
-    if (end == token || *end != '\0' || std::strspn(token, "0123456789+-.eE") != static_cast<size_t>(end - token) ||
-        errno == ERANGE || !std::isfinite(gain) || gain < 0.0f || gain > 2.0f || strtok(nullptr, " ") != nullptr) {
+    const auto gain = parse_integral_gain(token);
+    if (!gain) {
         Serial.println("Usage: pitch_i [gain 0..2]");
         return;
     }
-    if (!controller_manager->set_pitch_position_i_gain(gain)) {
+    if (!controller_manager->set_pitch_position_i_gain(*gain)) {
         Serial.println("Pitch controller unavailable");
         return;
     }
-    Serial.printf("Pitch position I gain: %.6f\n", gain);
+    Serial.printf("Pitch position I gain: %.6f\n", *gain);
+}
+
+void RobotCLI::cmd_xy_i() {
+    if (const char *token = strtok(nullptr, " ")) {
+        const auto gain = parse_integral_gain(token);
+        if (!gain) {
+            Serial.println("Usage: xy_i [gain 0..2]");
+            return;
+        }
+        if (!controller_manager->set_xy_velocity_i_gain(*gain)) {
+            Serial.println("X-drive controller unavailable");
+            return;
+        }
+        Serial.printf("XY velocity I gain: %.6f\n", *gain);
+        return;
+    }
+
+    if (const auto tuning = controller_manager->xy_velocity_integral())
+        Serial.printf("XY velocity I gain: %.6f\n", tuning->gain);
+    else
+        Serial.println("X-drive controller unavailable");
+}
+
+void RobotCLI::render_xy_tuning() const {
+    Serial.println("=== LIVE XY VELOCITY ===\033[K");
+    const auto tuning = controller_manager->xy_velocity_integral();
+    if (!tuning) {
+        Serial.println("X-drive controller unavailable\033[K");
+        return;
+    }
+
+    Serial.printf("Shared velocity I gain: %.6f\033[K\n", tuning->gain);
+    constexpr Cfg::StateName axes[] = {Cfg::StateName::ChassisX, Cfg::StateName::ChassisY};
+    for (size_t i = 0; i < 2; ++i) {
+        const auto axis = axes[i];
+        const char label = "XY"[i];
+        if (!target_state_array->has_state(axis) || !reference_array->has_state(axis) ||
+            !estimated_state_array->has_state(axis)) {
+            Serial.printf("%c velocity state unavailable\033[K\n", label);
+            continue;
+        }
+        const float target = (*target_state_array)[axis].get_velocity();
+        const float reference = (*reference_array)[axis].get_velocity();
+        const float estimate = (*estimated_state_array)[axis].get_velocity();
+        Serial.printf("%c (m/s) Target: %.5f  Ref: %.5f  Est: %.5f  Error: %.5f  I: %.5f\033[K\n",
+                      label, target, reference, estimate, reference - estimate, tuning->output[i]);
+    }
 }
 #endif
 
@@ -323,6 +392,7 @@ void RobotCLI::cmd_live() {
         {"comms", LiveMode::COMMS, 100},
 #ifdef DEBUG
         {"pitch", LiveMode::PITCH_TUNING, 100},
+        {"xy", LiveMode::XY_TUNING, 100},
 #endif
     };
 
@@ -352,7 +422,7 @@ void RobotCLI::cmd_live() {
         SystemLog.is_live_view_active = false;
         Serial.println("Usage: live [prof] [tx] [sensors] [estimated_state] [target_state] [heartbeat] [comms]"
 #ifdef DEBUG
-                       " [pitch]"
+                       " [pitch] [xy]"
 #endif
         );
     }

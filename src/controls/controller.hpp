@@ -156,6 +156,8 @@ struct XDriveController : public Controller {
     Cfg::SubController xy_position_controller;
     /// @brief control chassis velocity in x and y axis
     Cfg::SubController xy_velocity_controller;
+    /// @brief Maximum velocity correction from the integral term of either translation axis, in m/s.
+    static constexpr float XY_VELOCITY_INTEGRAL_LIMIT = 0.25f;
     /// @brief control chassis angle
     Cfg::SubController chassis_angle_controller;
     /// @brief control chassis angular velocity
@@ -255,6 +257,34 @@ struct XDriveController : public Controller {
     /// @param error The signed controller error that triggered the escalation.
     void handleControllerError(const char *controller_name, const char *state_name, const State &reference_state,
                                const State &estimate_state, float error) override;
+
+    /// @brief Clear only the X and Y velocity integrators.
+    void reset_xy_velocity_integral() {
+        pidv[0].sumError = 0.0f;
+        pidv[1].sumError = 0.0f;
+    }
+
+#ifdef DEBUG
+    /// @brief Live state of the shared XY velocity integral gain and its per-axis outputs.
+    struct XYVelocityIntegral {
+        float gain;                  ///< Shared integral gain, in inverse seconds.
+        std::array<float, 2> output; ///< Current X and Y contributions, in m/s.
+    };
+
+    /// @brief Read the gain and current contribution for each axis.
+    /// @return Snapshot of the XY velocity integrators.
+    XYVelocityIntegral xy_velocity_integral() const {
+        const float gain = xy_velocity_controller.gains.i;
+        return {gain, {gain * pidv[0].sumError, gain * pidv[1].sumError}};
+    }
+
+    /// @brief Change the shared XY velocity integral gain and clear both integrators.
+    /// @param gain New velocity-loop integral gain.
+    void set_xy_velocity_i_gain(float gain) {
+        xy_velocity_controller.gains.i = gain;
+        reset_xy_velocity_integral();
+    }
+#endif
 
     /// @brief reset the controller
     inline void reset() {
