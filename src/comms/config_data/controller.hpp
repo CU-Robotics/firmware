@@ -201,6 +201,11 @@ struct Controller : Comms::CommsData {
     /// @brief Per-wheel breakaway effort; zero leaves the existing wheel control unchanged.
     XDriveFriction xdrive_friction;
 
+    /// @brief Initialize the controller configuration packet header.
+    Controller()
+        : Comms::CommsData(Comms::TypeLabel::ControllerConfigV2, Comms::PhysicalMedium::Ethernet,
+                           Comms::Priority::High, sizeof(Controller)) {}
+
     /// @brief Get the subcontroller of this controller with the given type
     /// @param type The type of the subcontroller, as defined by the SubControllerType enum
     /// @return The subcontroller with the given type, or an empty subcontroller if it was not found
@@ -237,4 +242,6 @@ struct Controller : Comms::CommsData {
         return generic_state_use_to_names[state_index];
     }
 };
+
+static_assert(sizeof(Controller) == 676, "ControllerConfigV2 wire size changed");
 } // namespace Cfg

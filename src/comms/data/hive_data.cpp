@@ -4,6 +4,8 @@
 
 #include "comms/comms_layer.hpp" // for CommsLayer
 
+#include <cstring>
+
 extern "C" void reset_teensy(void);
 
 namespace Comms {
@@ -49,16 +51,20 @@ void HiveData::set_data(CommsData *data) {
 
         break;
     }
-    case TypeLabel::ControllerConfig: {
+    case TypeLabel::ControllerConfig:
+        Serial.println("Legacy controller config rejected; update Hive and firmware together.");
+        break;
+    case TypeLabel::ControllerConfigV2: {
         if (data->size != sizeof(Cfg::Controller)) {
-            Serial.printf("Controller config size mismatch: received %u, expected %u\n",
+            Serial.printf("ControllerConfigV2 size mismatch: received %u, expected %u\n",
                           static_cast<unsigned>(data->size), static_cast<unsigned>(sizeof(Cfg::Controller)));
             break;
         }
-        Cfg::Controller *controller = static_cast<Cfg::Controller *>(data);
-        config.controllers.push_back(*controller);
+        // Payload records need not be aligned for the controller's 32-bit fields.
+        auto &controller = config.controllers.emplace_back();
+        std::memcpy(static_cast<void *>(&controller), data, sizeof(controller));
         config.num_sections_received++;
-        Serial.printf("Controller %u received\n", static_cast<uint32_t>(controller->controller_type));
+        Serial.printf("Controller %u received\n", static_cast<uint32_t>(controller.controller_type));
         break;
     }
     case TypeLabel::MotorConfig: {
