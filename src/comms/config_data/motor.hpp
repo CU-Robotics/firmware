@@ -31,6 +31,7 @@ enum class MotorControllerType : uint32_t {
     C620,
     C610,
     MG,
+    /// Steadywin GIM protocol motors (GIM3505, GIM4310, GIM8108), driven by the GIM class
     GIM,
     SDC104,
 };
