@@ -2,12 +2,12 @@
 #define DATA_STRUCTS_HPP
 
 #if defined(FIRMWARE)
-#include "comms/data/comms_data.hpp"            // for CommsData
+#include "comms/data/comms_data.hpp" // for CommsData
 #elif defined(HIVE)
-#include "modules/comms/data/comms_data.hpp"    // for CommsData
+#include "modules/comms/data/comms_data.hpp" // for CommsData
 #endif
 
-#include <stdint.h>     // uintN_t
+#include <stdint.h> // uintN_t
 
 #include "test_data.hpp"
 
@@ -17,9 +17,9 @@
 
 #include "icm_sensor_data.hpp"
 
-#include "lidar_data_packet_si.hpp"
-#include "dr16_data.hpp"
 #include "ET16S_data.hpp"
+#include "dr16_data.hpp"
+#include "lidar_data_packet_si.hpp"
 
 #include "robot_state_data.hpp"
 

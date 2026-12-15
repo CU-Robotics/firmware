@@ -2,40 +2,42 @@
 
 #include "motor.hpp"
 
-/// @brief MG8016E-i6v3 controller driver. This manages generating CAN output messages and processing incomming CAN messages into a state array.
+/// @brief MG8016E-i6v3 controller driver. This manages generating CAN output messages and processing incomming CAN
+/// messages into a state array.
 /// @brief Motor datasheet: http://en.lkmotor.cn/upload/20230321150047f.pdf
 /// @brief CAN datasheet: http://en.lkmotor.cn/upload/20230706100134f.pdf
-/// @note Motors must be explicitly constructed to avoid uninitialized parameters. Motors exist to be managed by CANManager.
+/// @note Motors must be explicitly constructed to avoid uninitialized parameters. Motors exist to be managed by
+/// CANManager.
 class MG8016EI6 : public Motor {
-public:
+  public:
     /// @brief Deleted default constructor, must explicitly construct this object. Incomplete objects are not allowed
     MG8016EI6() = delete;
 
     /// @brief Main constructor. Defines the controller type, global ID, id, and can bus
-    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor type, and motor name.
-    MG8016EI6(const Cfg::Motor& motor_config)
-        : Motor(motor_config) {
-        m_base_id = 0x140;
-    }
+    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor
+    /// type, and motor name.
+    MG8016EI6(const Cfg::Motor &motor_config) : Motor(motor_config) { m_base_id = 0x140; }
 
     /// @brief Destructor, does nothing
-    ~MG8016EI6() override { }
+    ~MG8016EI6() override {}
 
-public:
+  public:
     /// @brief Initialize the motor by verifying it is on
     void init() override;
 
     /// @brief Common read command. Fills given message if successful
     /// @param msg The message buffer to fill data into
     /// @return 0 on failure, 1 on success
-    int read(CAN_message_t& msg) override;
+    int read(CAN_message_t &msg) override;
 
-    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent over the CAN line
+    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent
+    /// over the CAN line
     /// @param msg The message buffer to fill data into
-    /// @return The index in the buffer where the motor data was written. The MG8016E-i6 driver will always write 8 bytes so this will always return 0
+    /// @return The index in the buffer where the motor data was written. The MG8016E-i6 driver will always write 8
+    /// bytes so this will always return 0
     /// @note Does not issue a CAN command over the bus
     /// @note Return value is mostly useless for this motor, it will always be 0
-    int write(CAN_message_t& msg) const override;
+    int write(CAN_message_t &msg) const override;
 
     /// @brief Zero the motor. This is a safety function to ensure the motor is not actively driving
     /// @note Does not issue a CAN command over the bus
@@ -54,7 +56,7 @@ public:
     /// @param speed_limit The speed limit in radians per second, 0 is no limit, must be positive
     void write_motor_angle(float angle, float speed_limit = 0);
 
-public:
+  public:
     /// @brief Turn off the motor and clear it's state
     void write_motor_off();
 
@@ -64,7 +66,7 @@ public:
     /// @brief Stop the motor but dont clear it's state
     void write_motor_stop();
 
-private:
+  private:
     /// @brief Turn off the motor and clear it's state
     /// @param buf Output buffer to write the command to
     void create_cmd_motor_off(uint8_t buf[8]);
@@ -110,19 +112,21 @@ private:
     /// @param angle The angle value in 0.01deg / LSB
     /// @param spin_direction The spin direction: 0 is clockwise, 1 is counter clockwise
     /// @param speed_limit The speed limit in 1dps / LSB
-    void create_cmd_angle_control_speed_limited(uint8_t buf[8], uint32_t angle, uint8_t spin_direction, uint16_t speed_limit);
+    void create_cmd_angle_control_speed_limited(uint8_t buf[8], uint32_t angle, uint8_t spin_direction,
+                                                uint16_t speed_limit);
 
     /// @brief Set the motor angle by increment
     /// @param buf Output buffer to write the command to
     /// @param angle_increment The angle increment in 0.01deg / LSB
     void create_cmd_angle_increment_control(uint8_t buf[8], int32_t angle_increment);
-    
+
     /// @brief Set the motor angle by increment with speed limit
     /// @param buf Output buffer to write the command to
     /// @param angle_increment The angle increment in 0.01deg / LSB
     /// @param speed_limit The speed limit in 1dps / LSB
-    void create_cmd_angle_increment_control_speed_limited(uint8_t buf[8], int32_t angle_increment, uint16_t speed_limit);
-    
+    void create_cmd_angle_increment_control_speed_limited(uint8_t buf[8], int32_t angle_increment,
+                                                          uint16_t speed_limit);
+
     /// @brief Read PID values
     /// @param buf Output buffer to write the command to
     void create_cmd_read_pid(uint8_t buf[8]);
@@ -135,7 +139,8 @@ private:
     /// @param speed_i The speed I value
     /// @param torque_p The torque P value
     /// @param torque_i The torque I value
-    void create_cmd_write_pid(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i, uint8_t torque_p, uint8_t torque_i);
+    void create_cmd_write_pid(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i,
+                              uint8_t torque_p, uint8_t torque_i);
 
     /// @brief Write PID values to ROM
     /// @param buf Output buffer to write the command to
@@ -145,7 +150,8 @@ private:
     /// @param speed_i The speed I value
     /// @param torque_p The torque P value
     /// @param torque_i The torque I value
-    void create_cmd_write_pid_rom(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i, uint8_t torque_p, uint8_t torque_i);
+    void create_cmd_write_pid_rom(uint8_t buf[8], uint8_t angle_p, uint8_t angle_i, uint8_t speed_p, uint8_t speed_i,
+                                  uint8_t torque_p, uint8_t torque_i);
 
     /// @brief Read acceleration
     /// @param buf Output buffer to write the command to
@@ -195,7 +201,7 @@ private:
 
     // TODO: multi motor commands, will we use them?
 
-private:
+  private:
     /// @brief The maximum torque value, corresponds to 33A
     const int32_t m_max_torque = 2048;
     /// @brief The minimum torque value, corresponds to -33A
@@ -233,7 +239,8 @@ private:
     /// @brief The encoder offset value
     uint16_t m_encoder_offset = 0;
 
-    /// @brief The multi motor angle value in 0.01deg / LSB. This is the cumulative angle from all motors set in multi mode
+    /// @brief The multi motor angle value in 0.01deg / LSB. This is the cumulative angle from all motors set in multi
+    /// mode
     int64_t m_multi_motor_mode_angle = 0;
 
     /// @brief The single motor angle value in 0.01deg / LSB, wraps to 0 after (36000 - 1)
@@ -256,10 +263,10 @@ private:
 
     /// @brief A phase current in 1A / 64LSB
     int16_t m_a_phase_current = 0;
-    
+
     /// @brief B phase current in 1A / 64LSB
     int16_t m_b_phase_current = 0;
-    
+
     /// @brief C phase current in 1A / 64LSB
     int16_t m_c_phase_current = 0;
 
@@ -315,5 +322,4 @@ private:
     static constexpr uint8_t CMD_READ_STATE_2 = 0x9C;
     /// @brief Read state 3 command ID
     static constexpr uint8_t CMD_READ_STATE_3 = 0x9D;
-
 };

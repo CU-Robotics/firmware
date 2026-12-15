@@ -38,15 +38,6 @@ struct Keys {
 };
 
 /// @brief Switch Position Enum
-enum class SwitchPos : uint32_t{
-	INVALID = 0,
-	FORWARD,
-	BACKWARD,
-	MIDDLE
-};
+enum class SwitchPos : uint32_t { INVALID = 0, FORWARD, BACKWARD, MIDDLE };
 
-enum class TransmitterMode : uint32_t {
-    SAFETY_MODE = 0,
-    TEENSY_MODE,
-    HIVE_MODE
-};
+enum class TransmitterMode : uint32_t { SAFETY_MODE = 0, TEENSY_MODE, HIVE_MODE };

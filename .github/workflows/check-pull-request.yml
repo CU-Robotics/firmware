@@ -41,9 +41,14 @@ jobs:
           echo "$(cat docs/doxygen_warnings.txt)" >> $GITHUB_OUTPUT
           echo "$EOF" >> $GITHUB_OUTPUT
 
+      # Fork pull requests get a read-only token and can't be commented on, so also print the warnings to the log.
+      - name: Print Doxygen warnings
+        if: success() || failure()
+        run: cat docs/doxygen_warnings.txt
+
       # Actions modified from https://github.com/peter-evans/create-or-update-comment
       - name: Find Editable Comment
-        if: success() || failure() # Run commenting steps even if above steps fails
+        if: (success() || failure()) && github.event.pull_request.head.repo.full_name == github.repository
         uses: peter-evans/find-comment@v2
         id: fc
         with:
@@ -53,7 +58,7 @@ jobs:
         
       # Create or update/edit comment containing build warnings
       - name: Create or update comment
-        if: success() || failure() # Run commenting steps even if above steps fails
+        if: (success() || failure()) && github.event.pull_request.head.repo.full_name == github.repository
         uses: peter-evans/create-or-update-comment@v3
         with:
           comment-id: ${{ steps.fc.outputs.comment-id }}

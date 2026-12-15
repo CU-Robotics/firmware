@@ -2,6 +2,7 @@
 #include <cstdlib>
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <limits>
 
 static void require(bool condition, const char* expression, int line) {
@@ -81,6 +82,14 @@ int main() {
     REQUIRE(std::abs(odometry.chassis[1] - 1.0f) < 1e-6f);
     REQUIRE(std::abs(odometry.chassis[4] - 0.5f) < 1e-6f);
     firmware_sim_destroy(moving);
+    auto limited = c;
+    limited.states[0].physical_limits[3] = 0.25f;
+    limited.states[0].max_error_exceed_time_us = 0;
+    auto* limited_sim = firmware_sim_create(&limited, err, sizeof(err)); REQUIRE(limited_sim);
+    REQUIRE(firmware_sim_step(limited_sim, &motion, &stopped, err, sizeof(err)) == 1);
+    REQUIRE(std::strstr(err, "GimbalAndChassisEstimator: Chassis X") != nullptr);
+    REQUIRE(stopped.safety_latched == 1); for (float torque : stopped.motors) REQUIRE(torque == 0);
+    firmware_sim_destroy(limited_sim);
     c.states[3].is_wrapping = 2; REQUIRE(!firmware_sim_create(&c, err, sizeof(err)));
     std::printf("PASS: actual governor/controller output %.9g; zero-gain output %.9g; gyro estimate %.9g; repeatability/interleaving/fatal latch/time/config validation\n", nominal.motors[0], disabled.motors[0], biased.estimate[0]);
     firmware_sim_destroy(a); firmware_sim_destroy(b); firmware_sim_destroy(z);

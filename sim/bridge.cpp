@@ -180,10 +180,13 @@ extern "C" int32_t firmware_sim_step(FirmwareSim* sim, const FirmwareSimInput* i
     if (sim->time_us > UINT64_MAX-1000 || input->time_us != sim->time_us+1000 || input->armed > 1 || input->previous_armed > 1 || input->mode_changed > 1) { error_text(err, capacity, "Expected exactly one 1000us firmware cycle and boolean status flags"); return -1; }
     sim->time_us = input->time_us; firmware_sim_host::time_us = sim->time_us; safety_state.active = !input->previous_armed;
     try {
-        if (!finite_values(input->target, 6) || !finite_values(input->sensors, 5) || !finite_values(input->chassis_motors, 4)) safety::safety_procedure("Nonfinite simulation command or sensor sample");
+        if (!finite_values(input->target, 6) || !finite_values(input->sensors, 5) || !finite_values(input->chassis_motors, 4))
+            safety::safety_procedure("Nonfinite simulation command or sensor sample", safety::errorSeverity::Critical);
         // Keep periodic wrapping bounded even for malicious but finite ABI samples.
-        for (size_t i = 0; i < 2; ++i) if (std::abs(input->sensors[i]) > 1000.0f) safety::safety_procedure("Encoder input exceeds raw radian sensor range");
-        for (size_t i = 2; i < 5; ++i) if (std::abs(input->sensors[i]) > 10000.0f) safety::safety_procedure("Gyro input exceeds simulated rad/s range");
+        for (size_t i = 0; i < 2; ++i) if (std::abs(input->sensors[i]) > 1000.0f)
+            safety::safety_procedure("Encoder input exceeds raw radian sensor range", safety::errorSeverity::Critical);
+        for (size_t i = 2; i < 5; ++i) if (std::abs(input->sensors[i]) > 10000.0f)
+            safety::safety_procedure("Gyro input exceeds simulated rad/s range", safety::errorSeverity::Critical);
         sim->sensors.yaw->angle = input->sensors[0]; sim->sensors.pitch->angle = input->sensors[1];
         std::copy_n(input->sensors+2, 3, sim->sensors.imu->gyro);
         for (size_t wheel = 0; wheel < 4; ++wheel)
@@ -208,7 +211,8 @@ extern "C" int32_t firmware_sim_step(FirmwareSim* sim, const FirmwareSimInput* i
         safety_state.active = !input->armed;
         if (!input->armed) sim->can.zero();
         // Production nonfinite checks guard states; never allow invalid sink values into the plant.
-        for (auto n : motor_names) if (!std::isfinite(sim->can.get_motor_by_name(n)->torque)) safety::safety_procedure("Nonfinite firmware motor torque");
+        for (auto n : motor_names) if (!std::isfinite(sim->can.get_motor_by_name(n)->torque))
+            safety::safety_procedure("Nonfinite firmware motor torque", safety::errorSeverity::Critical);
     } catch (const firmware_sim_host::FatalSafety& f) { sim->halt(f.message); }
       catch (const std::exception& e) { sim->halt(e.what()); }
       catch (...) { sim->halt("Unhandled native simulation fault"); }

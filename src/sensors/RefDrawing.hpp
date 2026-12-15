@@ -110,7 +110,9 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_line(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_line(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y,
+                   uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM,
+                   ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update a rectangle on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param start_x Starting x-coordinate.
@@ -123,7 +125,9 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_rectangle(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_rectangle(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y,
+                        uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM,
+                        ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update a circle on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param center_x Center x-coordinate.
@@ -135,7 +139,9 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_circle(const char *name, uint16_t center_x, uint16_t center_y, uint16_t radius, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_circle(const char *name, uint16_t center_x, uint16_t center_y, uint16_t radius, uint16_t width = 2,
+                     uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM,
+                     ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update an ellipse on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param center_x Center x-coordinate.
@@ -148,7 +154,10 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_ellipse(const char *name, uint16_t center_x, uint16_t center_y, uint16_t x_semi_axis, uint16_t y_semi_axis, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_ellipse(const char *name, uint16_t center_x, uint16_t center_y, uint16_t x_semi_axis,
+                      uint16_t y_semi_axis, uint16_t width = 2, uint8_t layer = 0,
+                      ClientGraphicColor color = ClientGraphicColor::TEAM,
+                      ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update an arc on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param center_x Center x-coordinate.
@@ -163,7 +172,10 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_arc(const char *name, uint16_t center_x, uint16_t center_y, uint16_t start_angle, uint16_t end_angle, uint16_t x_semi_axis, uint16_t y_semi_axis, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_arc(const char *name, uint16_t center_x, uint16_t center_y, uint16_t start_angle, uint16_t end_angle,
+                  uint16_t x_semi_axis, uint16_t y_semi_axis, uint16_t width = 2, uint8_t layer = 0,
+                  ClientGraphicColor color = ClientGraphicColor::TEAM,
+                  ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update an integer value on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param value Integer value to display.
@@ -176,7 +188,9 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_integer(const char *name, int32_t value, uint16_t start_x, uint16_t start_y, uint16_t font_size, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_integer(const char *name, int32_t value, uint16_t start_x, uint16_t start_y, uint16_t font_size,
+                      uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM,
+                      ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update a fixed-point floating value on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param value_milli Value to display multiplied by 1000.
@@ -189,7 +203,9 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_float(const char *name, int32_t value_milli, uint16_t start_x, uint16_t start_y, uint16_t font_size, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_float(const char *name, int32_t value_milli, uint16_t start_x, uint16_t start_y, uint16_t font_size,
+                    uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM,
+                    ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
     /// @brief Draw or update a character string on the Player's Client.
     /// @param name Three-character figure name used for later edit or delete operations.
     /// @param text Character bytes to display, truncated to the 30-byte protocol payload.
@@ -202,7 +218,9 @@ class RefDrawing {
     /// @param operation Drawing operation to perform.
     /// @param receiver_id Player's Client receiver ID, or 0 to use the sender robot's corresponding client.
     /// @return true when the drawing packet is accepted for transmission.
-    bool draw_character(const char *name, const char *text, uint16_t start_x, uint16_t start_y, uint16_t font_size, uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM, ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
+    bool draw_character(const char *name, const char *text, uint16_t start_x, uint16_t start_y, uint16_t font_size,
+                        uint16_t width = 2, uint8_t layer = 0, ClientGraphicColor color = ClientGraphicColor::TEAM,
+                        ClientGraphicOperation operation = ClientGraphicOperation::ADD, uint16_t receiver_id = 0);
 
   private:
     /// @brief RefSystem object used to send drawing interaction packets to the referee system.

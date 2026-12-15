@@ -1,17 +1,24 @@
-#pragma once 
+#pragma once
 
-#include "comms/data/comms_data.hpp"            // for CommsData
 #include "comms/config_data/sensor.hpp"
+#include "comms/data/comms_data.hpp" // for CommsData
 
-#include <stdint.h>                             // uintN_t
+#include <stdint.h> // uintN_t
 
 /// @brief Structure for the ICM sensor.
 struct ICMSensorData : Comms::CommsData {
-    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the ICMSensorData struct.
-    ICMSensorData() : CommsData(Comms::TypeLabel::ICMSensorData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(ICMSensorData)) { }
-    /// @brief Constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the ICMSensorData struct, and also sets the imu_name field.
+    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium,
+    /// priority, and data size for the ICMSensorData struct.
+    ICMSensorData()
+        : CommsData(Comms::TypeLabel::ICMSensorData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(ICMSensorData)) {}
+    /// @brief Constructor that initializes the CommsData with the correct type label, physical medium, priority, and
+    /// data size for the ICMSensorData struct, and also sets the imu_name field.
     /// @param name The name of the sensor
-    ICMSensorData(Cfg::SensorName name) : CommsData(Comms::TypeLabel::ICMSensorData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(ICMSensorData)), imu_name(name) { }
+    ICMSensorData(Cfg::SensorName name)
+        : CommsData(Comms::TypeLabel::ICMSensorData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(ICMSensorData)),
+          imu_name(name) {}
     /// @brief The name of the IMU sensor that this data is from.
     Cfg::SensorName imu_name = Cfg::SensorName::UnsetSensorName;
     /// @brief Acceleration in X-axis.
@@ -31,7 +38,8 @@ struct ICMSensorData : Comms::CommsData {
 
     /// @brief Print the ICM sensor data for debugging purposes.
     void print() const {
-        printf("ICMSensorData - imu_name: %lu, accel_X: %f, accel_Y: %f, accel_Z: %f, gyro_X: %f, gyro_Y: %f, gyro_Z: %f, temperature: %f\n", 
-            static_cast<uint32_t>(imu_name), accel_X, accel_Y, accel_Z, gyro_X, gyro_Y, gyro_Z, temperature);
+        printf("ICMSensorData - imu_name: %lu, accel_X: %f, accel_Y: %f, accel_Z: %f, gyro_X: %f, gyro_Y: %f, gyro_Z: "
+               "%f, temperature: %f\n",
+               static_cast<uint32_t>(imu_name), accel_X, accel_Y, accel_Z, gyro_X, gyro_Y, gyro_Z, temperature);
     }
 };
