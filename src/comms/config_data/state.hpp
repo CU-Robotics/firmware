@@ -20,8 +20,9 @@ enum class StateName : uint32_t {
     ArmYaw,
     ArmPitch3,
     ArmRoll,
-    StructPadding, // needed to make the enum size even (16) so that rust and cpp structs can work without having
-                   // padding
+    /// How far apart the claw's jaws are, in meters: 0 is closed. Keep the number of states even (16), so that rust and
+    /// cpp structs can work without having padding
+    Claw,
 
     StateNameCount
 };

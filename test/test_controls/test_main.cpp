@@ -10,6 +10,7 @@
 
 using controller::MotorVelocities;
 using controller::compute_power_limit_ratio;
+using controller::limit_grip;
 using controller::xdrive_mix;
 
 namespace {
@@ -161,6 +162,22 @@ void test_feeder_direction_reverse(void) {
     TEST_ASSERT_EQUAL_FLOAT(-0.5f, 0.5f * -1.0f);
 }
 
+// Claw grip
+
+void test_claw_grip_limits_both_ways(void) {
+    TEST_ASSERT_EQUAL_FLOAT(0.1f, limit_grip(0.1f, 0.3f));
+    TEST_ASSERT_EQUAL_FLOAT(0.3f, limit_grip(2.0f, 0.3f));
+    TEST_ASSERT_EQUAL_FLOAT(-0.3f, limit_grip(-2.0f, 0.3f));
+}
+
+void test_claw_grip_stays_in_the_motors_range(void) {
+    TEST_ASSERT_EQUAL_FLOAT(1.0f, limit_grip(5.0f, 3.0f));
+    TEST_ASSERT_EQUAL_FLOAT(-1.0f, limit_grip(-5.0f, 3.0f));
+    // unset or nonsense: no torque
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, limit_grip(0.5f, 0.0f));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, limit_grip(0.5f, -1.0f));
+}
+
 // Mix + Power Limiting
 
 void test_power_limit_scales_all_motors(void) {
@@ -286,6 +303,9 @@ void setup() {
 
     RUN_TEST(test_feeder_direction_forward);
     RUN_TEST(test_feeder_direction_reverse);
+
+    RUN_TEST(test_claw_grip_limits_both_ways);
+    RUN_TEST(test_claw_grip_stays_in_the_motors_range);
 
     RUN_TEST(test_power_limit_scales_all_motors);
     RUN_TEST(test_zero_power_limit_zeros_all_motors);

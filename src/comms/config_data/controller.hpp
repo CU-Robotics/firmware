@@ -95,6 +95,8 @@ enum class ControllerType : uint32_t {
     ArmLinkagePitchController,
     /// Arm joint driven through the engineer's slide linkage (see controls/linear_linkage.hpp)
     ArmLinkageLinearController,
+    /// Position and velocity PID on the claw, which never squeezes harder than its grip torque
+    ClawController,
 };
 /// @brief This enum represents the different types of subcontrollers that a controller can be configured to have.
 enum class SubControllerType : uint32_t {
@@ -116,6 +118,9 @@ enum class SubControllerType : uint32_t {
     UpperFeederVelocityController,
     LowerFeederPositionController,
     LowerFeederVelocityController,
+
+    /// How hard the claw may squeeze: its f gain is the most normalized torque the Claw Controller gives its motor
+    ClawGripController,
 };
 /// @brief Gains for a sub controller.
 struct Gains {

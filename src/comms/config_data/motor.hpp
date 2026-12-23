@@ -28,6 +28,8 @@ enum class MotorName : uint32_t {
     ArmYaw,
     ArmPitch3,
     ArmRoll,
+    /// The motor that opens and closes the claw on the end of the engineer's arm
+    Claw,
 
     MotorNameCount
 };

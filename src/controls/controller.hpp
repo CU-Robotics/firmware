@@ -23,6 +23,12 @@ float compute_power_limit_ratio(float buffer, float limit_thresh, float critical
 /// @param heading Chassis heading relative to the translation reference frame, in radians.
 /// @return Unclamped, unnormalized motor velocity targets in controller motor index order [0, 1, 2, 3].
 MotorVelocities xdrive_mix(float x, float y, float rot, float heading);
+
+/// @brief Keep the claw's motor within its grip torque, whichever way it pushes.
+/// @param output Normalized motor torque the claw's loops ask for.
+/// @param grip Most normalized torque it may have. Below 0 counts as 0, and above 1 as 1.
+/// @return The output, no further from 0 than grip.
+float limit_grip(float output, float grip);
 } // namespace controller
 
 // Host tests exercise the calculations without Teensy hardware dependencies.
@@ -729,6 +735,61 @@ struct ArmJointController : public Controller {
         pidp.sumError = 0.0;
         pidv.sumError = 0.0;
         joint_error_monitor = ErrorMonitor{};
+    }
+};
+
+/// @brief Controller for the claw on the end of the engineer's arm, opened and closed by one motor.
+/// @details The state is the gap between the jaws. To pick something up, ask for a gap smaller than it is: the jaws
+/// stop on it and the position loop pushes on, up to the grip torque. To let go, ask for a bigger one. So unlike a
+/// joint, the claw is meant to sit short of its reference: that isn't an error, and there is no validate() to call it
+/// one.
+struct ClawController : public Controller {
+  private:
+    /// @brief control the gap between the jaws
+    Cfg::SubController full_state_position_controller;
+    /// @brief control how fast the gap changes
+    Cfg::SubController full_state_velocity_controller;
+    /// @brief how hard the claw may squeeze
+    Cfg::SubController claw_grip_controller;
+    /// @brief filter for calculating pid position controller outputs
+    PIDFilter pidp;
+    /// @brief filter for calculating pid velocity controller outputs
+    PIDFilter pidv;
+    /// @brief motor driving both jaws
+    std::shared_ptr<Motor> claw_motor;
+    /// @brief state name for the claw
+    const Cfg::StateName &claw_state;
+
+  public:
+    /// @brief Construct the controller and get the subcontroller configs and motor objects from the config data
+    /// @param controller_config config data for this controller
+    /// @param can reference to the CAN manager to get motor objects so we can write directly to motors
+    /// @param available_motors list of motor names that are available to be used; this is to prevent multiple
+    /// controllers from trying to control the same motor
+    ClawController(const Cfg::Controller &controller_config, CANManager &can,
+                   std::vector<Cfg::MotorName> &available_motors)
+        : Controller(controller_config),
+          claw_state(controller_config.get_state_name_by_generic_use(Cfg::GenericControllerStateUse::ArmJoint)) {
+        full_state_position_controller =
+            controller_config.get_sub_controller_by_type(Cfg::SubControllerType::FullStatePositionController);
+        full_state_velocity_controller =
+            controller_config.get_sub_controller_by_type(Cfg::SubControllerType::FullStateVelocityController);
+        claw_grip_controller = controller_config.get_sub_controller_by_type(Cfg::SubControllerType::ClawGripController);
+
+        claw_motor = get_motor_by_generic_use(Cfg::GenericControllerMotorUse::ArmJoint, can, available_motors);
+    }
+
+    /// @brief sends motor commands based on a reference and estimated state
+    /// @param reference_array current target robot state array
+    /// @param estimate_array current estimate robot state array
+    /// @param target_array current target robot state array
+    void step(RobotStateArray &reference_array, RobotStateArray &estimate_array, RobotStateArray &target_array);
+
+    /// @brief reset the controller
+    inline void reset() {
+        Controller::reset();
+        pidp.sumError = 0.0;
+        pidv.sumError = 0.0;
     }
 };
 

@@ -52,6 +52,9 @@ void ControllerManager::init_controller(const Cfg::Controller &controller_config
         controllers.push_back(
             std::make_unique<ArmJointController>(controller_config, can, available_motors, &linear_linkage::LINKAGE));
         break;
+    case Cfg::ControllerType::ClawController:
+        controllers.push_back(std::make_unique<ClawController>(controller_config, can, available_motors));
+        break;
     default:
         SystemLog.error(Subsystem::Controls, "ControllerManager::init_controller: Unrecognized controller type %d\n",
                         controller_config.controller_type);

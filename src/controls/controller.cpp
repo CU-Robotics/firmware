@@ -22,6 +22,11 @@ MotorVelocities xdrive_mix(float x, float y, float rot, float heading) {
         -x * cosine - y * sine + rot,
     }};
 }
+
+float limit_grip(float output, float grip) {
+    grip = std::clamp(grip, 0.0f, 1.0f);
+    return std::clamp(output, -grip, grip);
+}
 } // namespace controller
 
 #ifndef UNIT_TEST
@@ -621,5 +626,34 @@ void ArmJointController::step(RobotStateArray &reference_array, RobotStateArray 
     output = std::clamp(output, -1.0f, 1.0f);
 
     joint_motor->write_motor_torque(controller_config.gear_ratios.motor1_direction * output);
+}
+
+void ClawController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
+                          RobotStateArray &target_array) {
+    float dt = timer.delta();
+    float output = 0.0;
+
+    pidp.kp = full_state_position_controller.gains.p;
+    pidp.ki = full_state_position_controller.gains.i;
+    pidp.kd = full_state_position_controller.gains.d;
+    pidp.kf = full_state_position_controller.gains.f;
+
+    pidv.kp = full_state_velocity_controller.gains.p;
+    pidv.ki = full_state_velocity_controller.gains.i;
+    pidv.kd = full_state_velocity_controller.gains.d;
+    pidv.kf = full_state_velocity_controller.gains.f;
+
+    pidp.setpoint = reference_array[claw_state].get_position();
+    pidp.measurement = estimate_array[claw_state].get_position();
+
+    pidv.setpoint = reference_array[claw_state].get_velocity();
+    pidv.measurement = estimate_array[claw_state].get_velocity();
+
+    // Not bounded on their own: only their sum is what squeezes
+    output += pidp.filter(dt, false, false);
+    output += pidv.filter(dt, false, false);
+    output = controller::limit_grip(output, claw_grip_controller.gains.f);
+
+    claw_motor->write_motor_torque(controller_config.gear_ratios.motor1_direction * output);
 }
 #endif // UNIT_TEST
