@@ -3,6 +3,7 @@
 #include <bit>
 #include <cstdint>
 #include <limits>
+#include "controls/arm_gravity.hpp"
 #include "controls/controller.hpp"
 #include "controls/linear_linkage.hpp"
 #include "controls/pitch_linkage.hpp"
@@ -178,6 +179,38 @@ void test_claw_grip_stays_in_the_motors_range(void) {
     TEST_ASSERT_EQUAL_FLOAT(0.0f, limit_grip(0.5f, -1.0f));
 }
 
+// Arm gravity
+
+void test_arm_gravity_matches_the_model(void) {
+    // robot-model's models/engineer.xml in MuJoCo: Pitch 1, Linear (N), Pitch 2, Yaw, Pitch 3, Roll
+    struct {
+        arm_gravity::Joints positions, load;
+    } const poses[] = {
+        {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}, {-23.43f, 0.0f, 0.868f, -0.197f, -0.033f, 0.0f}},
+        {{-0.66f, 0.53f, 0.0f, 0.0f, 0.0f, 0.0f}, {-34.25f, 21.55f, 1.912f, -0.156f, -0.193f, 0.0f}},
+        {{-0.3f, 0.3f, -1.0f, 0.5f, 0.5f, 1.0f}, {-30.89f, 10.39f, -0.641f, 0.564f, 0.238f, 0.023f}},
+        {{-0.4f, 0.2f, -2.0f, -1.0f, 1.5f, -1.5f}, {-26.30f, 13.69f, -0.830f, 0.045f, 0.008f, -0.002f}},
+    };
+    const arm_gravity::Joints within = {0.1f, 0.1f, 0.02f, 0.02f, 0.01f, 0.01f};
+    for (const auto &pose : poses) {
+        const arm_gravity::Joints load = arm_gravity::holding_load(pose.positions);
+        for (int i = 0; i < arm_gravity::NUM_JOINTS; i++) {
+            TEST_ASSERT_FLOAT_WITHIN(within[i], pose.load[i], load[i]);
+        }
+    }
+}
+
+void test_arm_gravity_lifts_the_arm(void) {
+    // Pitch 1 and Linear only ever push up: negative raises the arm, positive pushes the slide out
+    for (float pitch = -0.7f; pitch <= 0.0f; pitch += 0.05f) {
+        for (float linear = 0.0f; linear <= 0.53f; linear += 0.05f) {
+            const arm_gravity::Joints load = arm_gravity::holding_load({pitch, linear, -0.3f, 0.0f, 0.3f, 0.0f});
+            TEST_ASSERT_TRUE(load[0] < -18.0f && load[0] > -45.0f);
+            TEST_ASSERT_TRUE(load[1] >= -0.01f && load[1] < 24.0f);
+        }
+    }
+}
+
 // Mix + Power Limiting
 
 void test_power_limit_scales_all_motors(void) {
@@ -303,6 +336,9 @@ void setup() {
 
     RUN_TEST(test_feeder_direction_forward);
     RUN_TEST(test_feeder_direction_reverse);
+
+    RUN_TEST(test_arm_gravity_matches_the_model);
+    RUN_TEST(test_arm_gravity_lifts_the_arm);
 
     RUN_TEST(test_claw_grip_limits_both_ways);
     RUN_TEST(test_claw_grip_stays_in_the_motors_range);

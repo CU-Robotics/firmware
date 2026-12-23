@@ -700,6 +700,13 @@ struct ArmJointController : public Controller {
     /// @brief error tracking for the joint
     ErrorMonitor joint_error_monitor;
 
+    /// @brief What holds the joint up against gravity where the arm is now. The position controller's f gain says how
+    /// much of it to use.
+    /// @param estimate_array current estimate robot state array. An arm joint with no estimate counts as at 0
+    /// @return Joint torque, or force, in full scales of its motor's torque: before any linkage's ratio. 0 if this
+    /// isn't one of the arm's joints
+    float holding_torque(RobotStateArray &estimate_array) const;
+
   public:
     /// @brief Construct the controller and get the subcontroller configs and motor objects from the config data
     /// @param controller_config config data for this controller

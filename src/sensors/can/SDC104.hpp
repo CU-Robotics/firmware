@@ -2,6 +2,9 @@
 
 #include "motor.hpp"
 
+// GIM6010-8
+constexpr float GIM6010_MAX_TORQUE = 11.0f; // Nm
+
 /// @brief SDC104 motor controller class, driving a GIM6010-8
 /// @note The SDC104 is running firmware version 0.5.13(1), ODrive based. Its CAN units are on the motor side of the
 /// 8:1 gearbox: encoder revolutions are motor revolutions and torque is motor torque. This driver converts so that
@@ -292,7 +295,7 @@ class SDC104 : public Motor {
 
   private:
     /// @brief The motor's max torque in Nm at the output
-    float m_max_torque = 11.0f;
+    float m_max_torque = GIM6010_MAX_TORQUE;
 
     /// @brief The motor's gear ratio, 8:1. The SDC104's units are on the motor side of it
     float m_gear_ratio = 8.0f;

@@ -32,12 +32,33 @@ float limit_grip(float output, float grip) {
 #ifndef UNIT_TEST
 
 // Host tests compile the same calculations without the hardware controllers.
+#include "arm_gravity.hpp"
 #include "sensors/RefSystem.hpp"
+#include "sensors/can/SDC104.hpp"
+#include "sensors/can/SteadywinGIM.hpp"
 #include "sensors/can/motor.hpp"
 #include "utils/safety_state.hpp"
 #include "utils/system_log.hpp"
 
 namespace {
+/// @brief What an arm motor gives at a normalized torque of 1.
+/// @param type The type of motor.
+/// @return Torque at its output in Nm, or 0 if the arm has no such motor.
+float arm_motor_max_torque(Cfg::MotorType type) {
+    switch (type) {
+    case Cfg::MotorType::GIM3505:
+        return GIM3505_MAX_TORQUE;
+    case Cfg::MotorType::GIM4310:
+        return GIM4310_MAX_TORQUE;
+    case Cfg::MotorType::GIM6010:
+        return GIM6010_MAX_TORQUE;
+    case Cfg::MotorType::GIM8108:
+        return GIM8108_MAX_TORQUE;
+    default:
+        return 0.0f;
+    }
+}
+
 /// @brief Unwrap a potentially wrapped error value to maintain continuity across wrap boundaries.
 /// @param error The current error value.
 /// @param previous_error The previous control loop error value.
@@ -581,6 +602,28 @@ void ArmJointController::validate(const RobotStateArray &reference_array, const 
                          joint_error_monitor);
 }
 
+float ArmJointController::holding_torque(RobotStateArray &estimate_array) const {
+    constexpr std::array<Cfg::StateName, arm_gravity::NUM_JOINTS> JOINTS = {
+        Cfg::StateName::ArmPitch1, Cfg::StateName::ArmLinear, Cfg::StateName::ArmPitch2,
+        Cfg::StateName::ArmYaw,    Cfg::StateName::ArmPitch3, Cfg::StateName::ArmRoll,
+    };
+    arm_gravity::Joints positions = {};
+    int joint = -1;
+    for (int i = 0; i < arm_gravity::NUM_JOINTS; i++) {
+        if (estimate_array.has_state(JOINTS[i])) {
+            positions[i] = estimate_array[JOINTS[i]].get_position();
+        }
+        if (JOINTS[i] == joint_state) {
+            joint = i;
+        }
+    }
+    const float max_torque = arm_motor_max_torque(joint_motor->get_motor_type());
+    if (joint < 0 || max_torque <= 0.0f) {
+        return 0.0f;
+    }
+    return arm_gravity::holding_load(positions)[joint] / max_torque;
+}
+
 void ArmJointController::step(RobotStateArray &reference_array, RobotStateArray &estimate_array,
                               RobotStateArray &target_array) {
     float dt = timer.delta();
@@ -589,7 +632,8 @@ void ArmJointController::step(RobotStateArray &reference_array, RobotStateArray 
     pidp.kp = full_state_position_controller.gains.p;
     pidp.ki = full_state_position_controller.gains.i;
     pidp.kd = full_state_position_controller.gains.d;
-    pidp.kf = full_state_position_controller.gains.f;
+    // how much of its own weight the joint is given the torque to hold: 1 is all of it, 0 none
+    pidp.kf = full_state_position_controller.gains.f * holding_torque(estimate_array);
 
     pidv.kp = full_state_velocity_controller.gains.p;
     pidv.ki = full_state_velocity_controller.gains.i;
