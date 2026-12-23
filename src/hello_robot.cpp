@@ -21,15 +21,8 @@ void HelloRobot::init() {
 
     Serial.println("Configured!");
     Serial.printf("transmitter type: %d\n", static_cast<int>(config.transmitter.transmitter_type));
-    for (const auto &state_config : config.states) {
-        if (state_config.name == Cfg::StateName::LowerFeeder) {
-            has_lower_feeder = true;
-        } else if (state_config.name == Cfg::StateName::Feeder) {
-            has_feeder = true;
-        }
-    }
 
-    governor.emplace(config.states);
+    control_loop.emplace(config.states);
 
     can.init(config.motors);
 
@@ -46,18 +39,11 @@ void HelloRobot::init() {
     // Begin cycle of reading sensor data
     sensor_manager.request_read();
 
-    estimator_manager.init(config.estimators, sensor_manager, can);
+    control_loop->init(config, sensor_manager, can);
 
-    // generate controller outputs based on governed references and estimated
-    // state
-    controller_manager.init(config.controllers, can, config.states);
-
-    estimated_state_array.emplace(config.states);
-    reference_array.emplace(config.states);
-    target_state_array.emplace(config.states);      // Temp ungoverned state
     hive_state_array_offset.emplace(config.states); // Hive offset state
 
-    cli.init(transmitter_manager, sensor_manager, *estimated_state_array, *target_state_array, loopc);
+    cli.init(transmitter_manager, sensor_manager, control_loop->estimates(), control_loop->targets(), loopc);
     // start the main loop watchdog
     watchdog.start();
 }
@@ -138,15 +124,12 @@ void HelloRobot::read_telemetry() {
 }
 void HelloRobot::process_behaviors() {
     // manual controls on firmware
-    transmitter_manager.manual_controls(*estimated_state_array, *target_state_array, motors_armed, feed, last_feed);
+    transmitter_manager.manual_controls(control_loop->estimates(), control_loop->targets(),
+                                        control_loop->motors_armed(), control_loop->feed(), control_loop->last_feed());
 
     // check if we want to use hive controls instead
     if (transmitter_manager.is_hive_mode()) {
-        // hid_incoming.get_target_state_array(target_state_array);
-        target_state_array->from_comms_packet(Comms::comms_layer.get_hive_data().target_state_data.state);
-        if (has_feeder) {
-            last_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
-        }
+        control_loop->set_hive_targets(Comms::comms_layer.get_hive_data().target_state_data.state);
     }
 
     // override temp state if needed. Dont override in teensy mode so the sentry doesnt move during inspection
@@ -157,56 +140,29 @@ void HelloRobot::process_behaviors() {
         SystemLog.info(Subsystem::GENERAL, "Overriding state with hive state\n");
         hive_state_array_offset->from_comms_packet(Comms::comms_layer.get_hive_data().override_state_data.state);
 
-        *estimated_state_array = *hive_state_array_offset;
-        override_request = true;
+        control_loop->override_estimates(*hive_state_array_offset);
     }
 }
 void HelloRobot::update_controls() {
     // step estimates and construct estimated state
-    estimator_manager.step(*estimated_state_array, override_request);
-    // estimated_state_array.print();
+    control_loop->update_estimates();
 
     noInterrupts();
-    *estimated_state_array_interrupt_safe = *estimated_state_array;
+    *estimated_state_array_interrupt_safe = control_loop->estimates();
     interrupts();
 
-    override_request = false;
-    if (has_feeder) {
-        float current_feed = (*estimated_state_array)[Cfg::StateName::Feeder].get_position();
-        float target_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
-        if ((feed - current_feed > 2 && transmitter_manager.is_teensy_mode()) ||
-            (target_feed - current_feed > 2 && transmitter_manager.is_hive_mode())) {
-            SystemLog.error(Subsystem::GENERAL,
-                            "Feeder is lowkey jammed. current ball count: %f, feed: %f, hive target: %f\n",
-                            (*estimated_state_array)[Cfg::StateName::Feeder].get_position(), feed,
-                            (*target_state_array)[Cfg::StateName::Feeder].get_position());
-            feed = current_feed + 1;
-            governor->set_position_reference(Cfg::StateName::Feeder, feed);
-        }
-    }
-
-    // if first loop set target state to estimated state
-    if (is_first_loop == true) {
-        governor->set_reference_array(*estimated_state_array);
-        is_first_loop = false;
-    }
-
-    if (transmitter_manager.mode_changed()) {
-        governor->set_reference_array(*estimated_state_array);
-    }
-
-    apply_fast_mode();
-
-    // reference govern
-    *reference_array = governor->step_reference_array(*target_state_array);
-
-    // generate motor outputs from controls
-    controller_manager.step(*reference_array, *estimated_state_array, *target_state_array);
+    // govern the references and generate motor outputs from controls
+    ControlInputs inputs;
+    inputs.hive_mode = transmitter_manager.is_hive_mode();
+    inputs.teensy_mode = transmitter_manager.is_teensy_mode();
+    inputs.mode_changed = transmitter_manager.mode_changed();
+    inputs.fast_mode = transmitter_manager.is_fast_mode_active();
+    control_loop->update_controls(inputs);
 }
 void HelloRobot::update_comms() {
-    target_state_array->send_to_comms<TargetState>();
-    reference_array->send_to_comms<ReferenceState>();
-    estimated_state_array->send_to_comms<EstimatedState>();
+    control_loop->targets().send_to_comms<TargetState>();
+    control_loop->references().send_to_comms<ReferenceState>();
+    control_loop->estimates().send_to_comms<EstimatedState>();
     Comms::Sendable<ConfigurationStatusData> config_status_sendable;
     config_status_sendable.data.is_configured = Comms::comms_layer.is_configured() ? 1 : 0;
     config_status_sendable.send_to_comms();
@@ -228,20 +184,19 @@ void HelloRobot::check_safety() {
 
     uint16_t previous_reasons = safety_state.active_reasons();
 
-    uint16_t reasons = safety_state.evaluate(transmitter_manager.pre_flight_check(),
-                                             transmitter_manager.is_safety_mode(), Comms::comms_layer.is_configured(),
-                                             is_slow_loop, ref.ref_data.robot_performance.gimbal_power_active);
+    SafetyInputs inputs;
+    inputs.pre_flight_flags = transmitter_manager.pre_flight_check();
+    inputs.transmitter_safety = transmitter_manager.is_safety_mode();
+    inputs.configured = Comms::comms_layer.is_configured();
+    inputs.slow_loop = is_slow_loop;
+    inputs.gimbal_power = ref.ref_data.robot_performance.gimbal_power_active;
 
-    motors_armed = safety_state.motors_armed();
-
-    if (motors_armed) {
+    // when disarmed, this has already zeroed the motors
+    if (control_loop->check_safety(inputs)) {
         can.write();
-    } else {
-        // TODO: Reset all controller integrators here
-        can.zero_all_motors();
-        hold_feeder_position();
     }
 
+    uint16_t reasons = safety_state.active_reasons();
     if (is_slow_loop) {
         SystemLog.error(Subsystem::GENERAL, "Slow loop with dt: %f, consecutive slow loops: %d\n", loop_dt,
                         consecutive_slow_loops);
@@ -274,26 +229,6 @@ bool HelloRobot::check_slow_loop(float &loop_dt) {
     return true;
 }
 
-void HelloRobot::hold_feeder_position() {
-    if (!has_feeder) {
-        return;
-    }
-
-    governor->hold_position(Cfg::StateName::Feeder, (*estimated_state_array)[Cfg::StateName::Feeder].get_position());
-    if (has_lower_feeder) {
-        governor->hold_position(Cfg::StateName::LowerFeeder,
-                                (*estimated_state_array)[Cfg::StateName::LowerFeeder].get_position());
-    }
-
-    Cfg::StateName fed_state = has_lower_feeder ? Cfg::StateName::LowerFeeder : Cfg::StateName::Feeder;
-    float current_feed = (*estimated_state_array)[fed_state].get_position();
-
-    // Snap the manual feed target to a whole ball so re-arming doesn't advance the feeder
-    float whole_balls = floor(current_feed);
-    feed = (current_feed - whole_balls > FEED_ROUND_UP_FRACTION) ? whole_balls + 1 : whole_balls;
-    last_feed = feed;
-}
-
 void HelloRobot::loop_timing() {
     // print loopc every second to verify it is still alive
     if (loopc % 1000 == 0) {
@@ -310,48 +245,4 @@ void HelloRobot::loop_timing() {
 
     // Keep the loop running at the desired rate
     loop_timer.delay_micros((int)(1E6 / (float)(LOOP_FREQ)));
-}
-
-void HelloRobot::apply_fast_mode() {
-    if (!transmitter_manager.is_fast_mode_active()) {
-        return;
-    }
-
-    float chassis_vel_x = (*target_state_array)[Cfg::StateName::ChassisX].get_velocity();
-    float chassis_vel_y = (*target_state_array)[Cfg::StateName::ChassisY].get_velocity();
-    float current_angle = (*estimated_state_array)[Cfg::StateName::ChassisHeading].get_position();
-    float input_mag = sqrtf((chassis_vel_x * chassis_vel_x) + (chassis_vel_y * chassis_vel_y));
-
-    constexpr float FAST_MODE_ENTER = 0.3f;
-    constexpr float FAST_MODE_EXIT = 0.1f;
-    // Hystersis to prevent twitching in and out of fast mode
-    if (input_mag > FAST_MODE_ENTER) {
-        fast_mode_engaged = true;
-    } else if (input_mag < FAST_MODE_EXIT) {
-        fast_mode_engaged = false;
-    }
-
-    if (fast_mode_engaged) {
-        float stick_angle = atan2f(chassis_vel_y, chassis_vel_x);
-
-        // Find the nearest 45 degree diagonal to our current heading
-        constexpr float pi_over_4 = PI / 4.0f;
-        constexpr float pi_over_2 = PI / 2.0f;
-
-        float offset = current_angle - stick_angle;
-        float snapped_offset = roundf((offset - pi_over_4) / pi_over_2) * pi_over_2 + pi_over_4;
-
-        float target_angle = stick_angle + snapped_offset;
-
-        // Shortest path to the target diagonal
-        float error = target_angle - current_angle;
-        while (error > PI)
-            error -= TWO_PI;
-        while (error < -PI)
-            error += TWO_PI;
-        // P controller
-        constexpr float kp = 5.0f;
-        float auto_spin_vel = error * kp;
-        (*target_state_array)[Cfg::StateName::ChassisHeading].set_velocity(auto_spin_vel);
-    }
 }

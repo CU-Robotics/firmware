@@ -3,7 +3,7 @@
 #include <optional>
 
 #include "comms/comms_layer.hpp"
-#include "controls/reference_governor.hpp"
+#include "controls/control_loop.hpp"
 #include "controls/state.hpp"
 #include "git_info.h"
 #include "sensors/can/can_manager.hpp"
@@ -19,8 +19,6 @@
 #include "sensors/transmitter/transmitter_manager.hpp"
 #include "sensors/transmitter/transmitter_utils.hpp"
 
-#include "controls/controller_manager.hpp"
-#include "controls/estimator_manager.hpp"
 #include "sensors/RefSystem.hpp"
 
 #include "sensors/StereoCamTrigger.hpp"
@@ -49,8 +47,6 @@ extern "C" void reset_teensy(void);
 constexpr float SLOW_LOOP_THRESHOLD_S = 2.0f / LOOP_FREQ;
 /// @brief Consecutive slow loops tolerated before the Teensy is reset.
 constexpr int MAX_CONSECUTIVE_SLOW_LOOPS = 11;
-/// @brief When disarmed, a feeder position whose fractional part exceeds this is rounded up to the next ball.
-constexpr float FEED_ROUND_UP_FRACTION = 0.2f;
 
 #ifdef PROFILER
 extern Profiler prof;
@@ -72,11 +68,8 @@ class HelloRobot {
     /// @brief Handles initialization and polling for all connected I2C/SPI sensors.
     SensorManager sensor_manager;
 
-    /// @brief Steps state estimators for robot kinematics.
-    EstimatorManager estimator_manager;
-
-    /// @brief Calculates controls and feed-forward outputs for all physical actuators.
-    ControllerManager controller_manager;
+    /// @brief Everything from sensors and targets to motor commands. A simulation runs this same class.
+    std::optional<ControlLoop> control_loop;
 
     /// @brief Manages the command line interface
     RobotCLI cli;
@@ -101,52 +94,11 @@ class HelloRobot {
     int consecutive_slow_loops = 0;
 
     // ==========================================
-    // ROBOT VARIABLES
-    // ==========================================
-
-    /// @brief Target position for the feeder mechanism.
-    float feed = 0;
-
-    /// @brief Previous target position for the feeder mechanism.
-    float last_feed = 0;
-
-    /// @brief Flag set when Hive requests an override.
-    bool override_request = false;
-
-    // ==========================================
-    // STATE FLAGS
-    // ==========================================
-
-    /// @brief Flag indicating if the motors are armed and allowed to move.
-    bool motors_armed = false;
-
-    /// @brief Param to specify whether this is the first loop.
-    bool is_first_loop = true;
-
-    /// @brief whether the robot has a feeder: the engineer has no shooter
-    bool has_feeder = false;
-    /// @brief Whether the active robot config contains the lower feeder state.
-    bool has_lower_feeder = false;
-    /// @brief Used for tracking if we spin when in fast mode
-    bool fast_mode_engaged = false;
-    // ==========================================
     // STATE ARRAYS
     // ==========================================
 
-    /// @brief Governor
-    std::optional<Governor> governor;
-
-    /// @brief Array containing the current estimated state of the robot.
-    std::optional<RobotStateArray> estimated_state_array;
-
     /// @brief Interrupt safe estimated state array
     std::unique_ptr<RobotStateArray> estimated_state_array_interrupt_safe;
-
-    /// @brief Array containing the immediate reference values handed to controllers.
-    std::optional<RobotStateArray> reference_array;
-
-    /// @brief Temp ungoverned state
-    std::optional<RobotStateArray> target_state_array;
 
     /// @brief Hive offset state
     std::optional<RobotStateArray> hive_state_array_offset;
@@ -178,14 +130,8 @@ class HelloRobot {
     /// @note Reporting is left to check_safety so logging can't delay disarming the motors.
     bool check_slow_loop(float &loop_dt);
 
-    /// @brief Holds the feeders at their current position so they don't jump when re-armed.
-    void hold_feeder_position();
-
     /// @brief LED hearbeat, feeds the watchdog, and ensures consistent loop time.
     void loop_timing();
-
-    /// @brief aligns chassis heading to the nearest 45-degree diagonal
-    void apply_fast_mode();
 
   public:
     /**
