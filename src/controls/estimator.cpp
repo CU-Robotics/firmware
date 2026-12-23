@@ -2,6 +2,7 @@
 #include <limits>
 
 #include "estimator.hpp"
+#include "pitch_linkage.hpp"
 #include "sensors/ICM20649.hpp"
 #include "utils/vector_math.hpp"
 #include "utils/wrapping.hpp"
@@ -534,8 +535,8 @@ void LowerFeederEstimator::step_states(RobotStateArray& updated_state_array, con
     updated_state_array[lower_feeder_ball_state].set_acceleration_no_bound(0); // this is not the acceleration just the encoder value for debugging
 }
 
-ArmJointEstimator::ArmJointEstimator(const Cfg::Estimator& estimator_config, SensorManager& sensor_manager, CANManager& can, std::vector<Cfg::StateName> available_states) :
-    joint_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ArmJoint, estimator_config, available_states)) {
+ArmJointEstimator::ArmJointEstimator(const Cfg::Estimator& estimator_config, SensorManager& sensor_manager, CANManager& can, std::vector<Cfg::StateName> available_states, bool through_pitch_linkage) :
+    joint_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ArmJoint, estimator_config, available_states)), through_pitch_linkage(through_pitch_linkage) {
     joint_motor = can.get_motor_by_name(estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::ArmJoint));
     safety::assert_or_safety_procedure(joint_motor->get_position_rad().has_value(), "ArmJointEstimator: joint motor does not report its position in radians");
 
@@ -549,8 +550,16 @@ void ArmJointEstimator::step_states(RobotStateArray& updated_state_array, const 
     float motor_position = joint_motor->get_position_rad().value();
     float motor_velocity = joint_motor->get_state().speed; // rad/s at the output
 
-    updated_state_array[joint_state].set_position_no_bound(joint_direction * motor_position / joint_ratio + joint_offset);
-    updated_state_array[joint_state].set_velocity_no_bound(joint_direction * motor_velocity / joint_ratio);
+    float position = joint_direction * motor_position / joint_ratio + joint_offset;
+    float velocity = joint_direction * motor_velocity / joint_ratio;
+    if (through_pitch_linkage) {
+        // what the motor reads is the crank
+        position = pitch_linkage::joint_from_crank(position);
+        velocity /= pitch_linkage::crank_ratio(position);
+    }
+
+    updated_state_array[joint_state].set_position_no_bound(position);
+    updated_state_array[joint_state].set_velocity_no_bound(velocity);
     updated_state_array[joint_state].set_acceleration_no_bound(0);
 }
 

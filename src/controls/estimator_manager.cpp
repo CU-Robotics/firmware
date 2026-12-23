@@ -40,7 +40,10 @@ void EstimatorManager::init_estimator(const Cfg::Estimator& estimator_config, Se
         estimators.push_back(std::make_unique<LowerFeederEstimator>(estimator_config, sensor_manager, can, available_states));
         break;
     case Cfg::EstimatorType::ArmJointPosition:
-        estimators.push_back(std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can, available_states));
+        estimators.push_back(std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can, available_states, false));
+        break;
+    case Cfg::EstimatorType::ArmLinkagePitchPosition:
+        estimators.push_back(std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can, available_states, true));
         break;
     default:
         safety::safety_procedure("Invalid estimator type received in config: %u", static_cast<uint32_t>(estimator_config.estimator_type));

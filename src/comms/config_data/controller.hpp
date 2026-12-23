@@ -86,7 +86,7 @@ enum class ControllerType : uint32_t {
     LowerFeederController,
     /// Position and velocity PID on a single directly driven arm joint
     ArmJointController,
-    /// Arm joint driven through the engineer's pitch four-bar linkage
+    /// Arm joint driven through the engineer's pitch linkage (see controls/pitch_linkage.hpp)
     ArmLinkagePitchController,
 };
 /// @brief This enum represents the different types of subcontrollers that a controller can be configured to have.

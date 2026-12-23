@@ -4,13 +4,12 @@
 #include <cstdint>
 #include <limits>
 #include "controls/controller.hpp"
+#include "controls/pitch_linkage.hpp"
 #include <unity.h>
 
 using controller::MotorVelocities;
 using controller::compute_power_limit_ratio;
 using controller::xdrive_mix;
-using controller::to_pitch_linkage_angle;
-using controller::pitch_linkage_gear_ratio;
 
 namespace {
 // Keep these reference expressions independent of the helpers: they reproduce
@@ -182,36 +181,45 @@ void test_zero_power_limit_zeros_all_motors(void) {
 
 // Engineer Arm Pitch Linkage
 
-namespace {
-float degrees_to_radians(float degrees) {
-    return degrees * static_cast<float>(M_PI) / 180.0f;
-}
-} // namespace
-
-void test_pitch_linkage_reference_value(void) {
-    // From the MATLAB closed form, evaluated in double precision
-    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.479836f, to_pitch_linkage_angle(degrees_to_radians(160.0f)));
-    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 3.917285f, pitch_linkage_gear_ratio(degrees_to_radians(160.0f)));
+void test_pitch_linkage_matches_cad(void) {
+    // The arm level, as the CAD's joints have it
+    TEST_ASSERT_FLOAT_WITHIN(2e-3f, -0.5412f, pitch_linkage::crank_from_joint(0.0f));
+    // The MATLAB closed form this replaced, at 160 degrees of its input: the same crank, half a turn on
+    const float joint = 160.0f * 3.14159265f / 180.0f - 3.1612809f;
+    TEST_ASSERT_FLOAT_WITHIN(1e-4f, 0.479836f - 3.14159265f, pitch_linkage::crank_from_joint(joint));
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 3.917285f, pitch_linkage::crank_ratio(joint));
 }
 
-void test_pitch_linkage_gear_ratio_is_derivative(void) {
-    // Skip the atan jump near 172 degrees, where the finite difference straddles it
-    const float ranges[][2] = {{145.0f, 170.0f}, {175.0f, 180.0f}, {238.0f, 270.0f}};
-    const float h = 1e-3f;
-    for (const auto& range : ranges) {
-        for (float degrees = range[0]; degrees <= range[1]; degrees += 1.0f) {
-            const float x = degrees_to_radians(degrees);
-            const float finite_difference = (to_pitch_linkage_angle(x + h) - to_pitch_linkage_angle(x - h)) / (2 * h);
-            const float ratio = pitch_linkage_gear_ratio(x);
-            TEST_ASSERT_FLOAT_WITHIN(1e-2f * std::fabs(finite_difference) + 1e-3f, finite_difference, ratio);
-        }
+void test_pitch_linkage_is_continuous_and_round_trips(void) {
+    float previous = pitch_linkage::crank_from_joint(-0.7f);
+    for (float joint = -0.699f; joint <= 0.0f; joint += 0.001f) {
+        const float crank = pitch_linkage::crank_from_joint(joint);
+        TEST_ASSERT_TRUE(crank > previous && crank - previous < 0.1f);
+        TEST_ASSERT_FLOAT_WITHIN(1e-5f, joint, pitch_linkage::joint_from_crank(crank));
+        previous = crank;
     }
 }
 
-void test_pitch_linkage_nan_outside_range(void) {
-    TEST_ASSERT_TRUE((std::isnan)(to_pitch_linkage_angle(0.0f)));
-    TEST_ASSERT_TRUE((std::isnan)(to_pitch_linkage_angle(degrees_to_radians(200.0f))));
-    TEST_ASSERT_TRUE((std::isnan)(pitch_linkage_gear_ratio(degrees_to_radians(200.0f))));
+void test_pitch_linkage_ratio_is_derivative(void) {
+    const float h = 1e-3f;
+    for (float joint = -0.68f; joint <= -0.02f; joint += 0.01f) {
+        const float finite_difference = (pitch_linkage::crank_from_joint(joint + h) - pitch_linkage::crank_from_joint(joint - h)) / (2 * h);
+        TEST_ASSERT_FLOAT_WITHIN(1e-2f * finite_difference, finite_difference, pitch_linkage::crank_ratio(joint));
+    }
+}
+
+void test_pitch_linkage_is_finite_everywhere(void) {
+    // Past the dead centers: a noisy estimate, or a joint limit with some margin
+    for (float joint = -1.0f; joint <= 0.3f; joint += 0.0005f) {
+        const float ratio = pitch_linkage::crank_ratio(joint);
+        TEST_ASSERT_TRUE(std::isfinite(pitch_linkage::crank_from_joint(joint)));
+        TEST_ASSERT_TRUE(ratio > 1.0f && ratio < 200.0f);
+    }
+    // The crank all the way round, twice: the arm only rocks between them
+    for (float crank = -6.3f; crank <= 6.3f; crank += 0.01f) {
+        const float joint = pitch_linkage::joint_from_crank(crank);
+        TEST_ASSERT_TRUE(joint > -0.716f && joint < 0.002f);
+    }
 }
 
 void setup() {
@@ -240,9 +248,10 @@ void setup() {
     RUN_TEST(test_power_limit_scales_all_motors);
     RUN_TEST(test_zero_power_limit_zeros_all_motors);
 
-    RUN_TEST(test_pitch_linkage_reference_value);
-    RUN_TEST(test_pitch_linkage_gear_ratio_is_derivative);
-    RUN_TEST(test_pitch_linkage_nan_outside_range);
+    RUN_TEST(test_pitch_linkage_matches_cad);
+    RUN_TEST(test_pitch_linkage_is_continuous_and_round_trips);
+    RUN_TEST(test_pitch_linkage_ratio_is_derivative);
+    RUN_TEST(test_pitch_linkage_is_finite_everywhere);
 
     UNITY_END();
 }

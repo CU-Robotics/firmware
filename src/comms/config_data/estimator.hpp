@@ -95,6 +95,8 @@ enum class EstimatorType : uint32_t {
     LowerFeederPosition,
     /// Single arm joint position and velocity from its motor's output encoder
     ArmJointPosition,
+    /// Arm Pitch 1's position and velocity from its motor's output encoder, through the crank and coupler
+    ArmLinkagePitchPosition,
 };
 /// @brief The `SensorInfo` struct contains all the sensor related information for the estimator config.
 // This includes the offsets for the encoders, the ratios and directions for the feeder, etc.
@@ -143,9 +145,9 @@ struct SensorInfo {
     float flywheel_radius = 0.0;
     /// @brief How much weight the estimator should put on the flywheel motor velocity when estimating the shooter ball velocity vs the velocity of the ball given from the referee system.
     float flywheel_motor_estimate_weight = 0.0;
-    /// @brief joint angle in radians when the arm joint motor reads 0 rad, used by the arm joint estimator.
+    /// @brief joint angle in radians when the arm joint motor reads 0 rad, used by the arm joint estimator. For the pitch linkage, the crank's angle then (see controls/pitch_linkage.hpp).
     float arm_joint_offset = 0.0;
-    /// @brief motor output radians per joint unit (radians, or meters for a linear joint), used by the arm joint estimator.
+    /// @brief motor output radians per joint unit (radians, or meters for a linear joint), used by the arm joint estimator. For the pitch linkage, per radian of the crank.
     float arm_joint_ratio = 0.0;
     /// @brief direction of the arm joint relative to its motor, either 1 or -1, used by the arm joint estimator.
     float arm_joint_direction = 0.0;
