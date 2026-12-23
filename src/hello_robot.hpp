@@ -123,6 +123,8 @@ class HelloRobot {
     /// @brief Param to specify whether this is the first loop.
     bool is_first_loop = true;
 
+    /// @brief whether the robot has a feeder: the engineer has no shooter
+    bool has_feeder = false;
     /// @brief Whether the active robot config contains the lower feeder state.
     bool has_lower_feeder = false;
     /// @brief Used for tracking if we spin when in fast mode

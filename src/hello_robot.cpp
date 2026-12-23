@@ -24,7 +24,8 @@ void HelloRobot::init() {
     for (const auto &state_config : config.states) {
         if (state_config.name == Cfg::StateName::LowerFeeder) {
             has_lower_feeder = true;
-            break;
+        } else if (state_config.name == Cfg::StateName::Feeder) {
+            has_feeder = true;
         }
     }
 
@@ -143,7 +144,9 @@ void HelloRobot::process_behaviors() {
     if (transmitter_manager.is_hive_mode()) {
         // hid_incoming.get_target_state_array(target_state_array);
         target_state_array->from_comms_packet(Comms::comms_layer.get_hive_data().target_state_data.state);
-        last_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
+        if (has_feeder) {
+            last_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
+        }
     }
 
     // override temp state if needed. Dont override in teensy mode so the sentry doesnt move during inspection
@@ -168,16 +171,18 @@ void HelloRobot::update_controls() {
     interrupts();
 
     override_request = false;
-    float current_feed = (*estimated_state_array)[Cfg::StateName::Feeder].get_position();
-    float target_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
-    if ((feed - current_feed > 2 && transmitter_manager.is_teensy_mode()) ||
-        (target_feed - current_feed > 2 && transmitter_manager.is_hive_mode())) {
-        SystemLog.error(Subsystem::GENERAL,
-                        "Feeder is lowkey jammed. current ball count: %f, feed: %f, hive target: %f\n",
-                        (*estimated_state_array)[Cfg::StateName::Feeder].get_position(), feed,
-                        (*target_state_array)[Cfg::StateName::Feeder].get_position());
-        feed = current_feed + 1;
-        governor->set_position_reference(Cfg::StateName::Feeder, feed);
+    if (has_feeder) {
+        float current_feed = (*estimated_state_array)[Cfg::StateName::Feeder].get_position();
+        float target_feed = (*target_state_array)[Cfg::StateName::Feeder].get_position();
+        if ((feed - current_feed > 2 && transmitter_manager.is_teensy_mode()) ||
+            (target_feed - current_feed > 2 && transmitter_manager.is_hive_mode())) {
+            SystemLog.error(Subsystem::GENERAL,
+                            "Feeder is lowkey jammed. current ball count: %f, feed: %f, hive target: %f\n",
+                            (*estimated_state_array)[Cfg::StateName::Feeder].get_position(), feed,
+                            (*target_state_array)[Cfg::StateName::Feeder].get_position());
+            feed = current_feed + 1;
+            governor->set_position_reference(Cfg::StateName::Feeder, feed);
+        }
     }
 
     // if first loop set target state to estimated state
@@ -270,6 +275,10 @@ bool HelloRobot::check_slow_loop(float &loop_dt) {
 }
 
 void HelloRobot::hold_feeder_position() {
+    if (!has_feeder) {
+        return;
+    }
+
     governor->hold_position(Cfg::StateName::Feeder, (*estimated_state_array)[Cfg::StateName::Feeder].get_position());
     if (has_lower_feeder) {
         governor->hold_position(Cfg::StateName::LowerFeeder,

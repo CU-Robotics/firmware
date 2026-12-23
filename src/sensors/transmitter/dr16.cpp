@@ -309,24 +309,29 @@ void DR16::manual_controls(const RobotStateArray &estimated_state_array, RobotSt
     vtm_pos_x += vtm_input.mouse_speed_x * 0.05 * delta;
     vtm_pos_y += -vtm_input.mouse_speed_y * 0.05 * delta;
 
-    float pitch_min = estimated_state_array[Cfg::StateName::GimbalPitch].config().reference_limits.position.min;
-    float pitch_max = estimated_state_array[Cfg::StateName::GimbalPitch].config().reference_limits.position.max;
-    float pitch_average = 0.5 * (pitch_min + pitch_max);
-    pitch_min -= pitch_average;
-    pitch_max -= pitch_average;
+    // the engineer has an arm in place of a gimbal pitch and a shooter
+    const bool has_pitch = estimated_state_array.has_state(Cfg::StateName::GimbalPitch);
+    const bool has_feeder = estimated_state_array.has_state(Cfg::StateName::Feeder);
+    if (has_pitch) {
+        float pitch_min = estimated_state_array[Cfg::StateName::GimbalPitch].config().reference_limits.position.min;
+        float pitch_max = estimated_state_array[Cfg::StateName::GimbalPitch].config().reference_limits.position.max;
+        float pitch_average = 0.5 * (pitch_min + pitch_max);
+        pitch_min -= pitch_average;
+        pitch_max -= pitch_average;
 
-    // clamp to pitch limits
-    if (transmitter_pos_y < pitch_min) {
-        transmitter_pos_y = pitch_min;
-    }
-    if (transmitter_pos_y > pitch_max) {
-        transmitter_pos_y = pitch_max;
-    }
-    if (vtm_pos_y < pitch_min) {
-        vtm_pos_y = pitch_min;
-    }
-    if (vtm_pos_y > pitch_max) {
-        vtm_pos_y = pitch_max;
+        // clamp to pitch limits
+        if (transmitter_pos_y < pitch_min) {
+            transmitter_pos_y = pitch_min;
+        }
+        if (transmitter_pos_y > pitch_max) {
+            transmitter_pos_y = pitch_max;
+        }
+        if (vtm_pos_y < pitch_min) {
+            vtm_pos_y = pitch_min;
+        }
+        if (vtm_pos_y > pitch_max) {
+            vtm_pos_y = pitch_max;
+        }
     }
 
     float chassis_vel_x = 0;
@@ -363,7 +368,9 @@ void DR16::manual_controls(const RobotStateArray &estimated_state_array, RobotSt
         (((vtm_input.button_left) && get_r_switch() != SwitchPos::BACKWARD) || get_r_switch() == SwitchPos::FORWARD)
             ? 10
             : 0;
-    if (estimated_state_array[Cfg::StateName::Feeder].config().governor_type == Cfg::StateOrder::Position) {
+    if (!has_feeder) {
+        // nothing to feed
+    } else if (estimated_state_array[Cfg::StateName::Feeder].config().governor_type == Cfg::StateOrder::Position) {
         float dt2 = timer.delta();
         if (dt2 > 0.1)
             dt2 = 0;
@@ -393,9 +400,13 @@ void DR16::manual_controls(const RobotStateArray &estimated_state_array, RobotSt
     target_state_array[Cfg::StateName::ChassisHeading].set_velocity(chassis_spin);
     target_state_array[Cfg::StateName::GimbalYaw].set_position(yaw_target);
     target_state_array[Cfg::StateName::GimbalYaw].set_velocity(0);
-    target_state_array[Cfg::StateName::GimbalPitch].set_position(pitch_target);
-    target_state_array[Cfg::StateName::GimbalPitch].set_velocity(0);
-    target_state_array[Cfg::StateName::Flywheels].set_velocity(fly_wheel_target);
+    if (has_pitch) {
+        target_state_array[Cfg::StateName::GimbalPitch].set_position(pitch_target);
+        target_state_array[Cfg::StateName::GimbalPitch].set_velocity(0);
+    }
+    if (estimated_state_array.has_state(Cfg::StateName::Flywheels)) {
+        target_state_array[Cfg::StateName::Flywheels].set_velocity(fly_wheel_target);
+    }
 
     // when in teensy control mode reset hive toggle
     if (is_teensy_mode() && mode_changed()) {
