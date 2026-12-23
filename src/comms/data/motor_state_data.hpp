@@ -1,11 +1,14 @@
 #pragma once
-#include "comms/data/comms_data.hpp"
 #include "comms/config_data/motor.hpp"
+#include "comms/data/comms_data.hpp"
 
 /// @brief Motor state data for comms
 struct MotorStateData : Comms::CommsData {
-    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the MotorStateData struct.
-    MotorStateData() : CommsData(Comms::TypeLabel::MotorStateData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(MotorStateData)) { }
+    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium,
+    /// priority, and data size for the MotorStateData struct.
+    MotorStateData()
+        : CommsData(Comms::TypeLabel::MotorStateData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(MotorStateData)) {}
 
     /// @brief The name of the motor that this data corresponds to.
     Cfg::MotorName motor_name = Cfg::MotorName::UnsetMotorName;
@@ -21,6 +24,8 @@ struct MotorStateData : Comms::CommsData {
     int16_t temperature = 0;
     /// @brief Print the motor state data to the serial console for debugging purposes.
     void print() const {
-        Serial.printf("MotorStateData - motor_name: %lu, torque: %f, commanded_torque: %f, speed: %f, position: %u, temperature: %d\n", static_cast<uint32_t>(motor_name), torque, commanded_torque, speed, position, temperature);
+        Serial.printf("MotorStateData - motor_name: %lu, torque: %f, commanded_torque: %f, speed: %f, position: %u, "
+                      "temperature: %d\n",
+                      static_cast<uint32_t>(motor_name), torque, commanded_torque, speed, position, temperature);
     }
 };

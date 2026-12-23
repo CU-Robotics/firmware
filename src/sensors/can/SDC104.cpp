@@ -137,7 +137,8 @@ void SDC104::set_output(const CAN_message_t &msg, bool one_shot) {
     }
 
     if (m_one_shot_count >= ONE_SHOT_QUEUE_SIZE) {
-        SystemLog.error(Subsystem::MOTORS, "SDC104 %u: one-shot queue full, dropping command 0x%02lX\n", m_physical_id, msg.id & 0x1F);
+        SystemLog.error(Subsystem::MOTORS, "SDC104 %u: one-shot queue full, dropping command 0x%02lX\n", m_physical_id,
+                        msg.id & 0x1F);
         return;
     }
     uint8_t tail = (m_one_shot_head + m_one_shot_count) % ONE_SHOT_QUEUE_SIZE;
@@ -368,7 +369,8 @@ void SDC104::create_cmd_set_controller_mode(CAN_message_t &msg, uint32_t control
     msg.buf[7] = *((uint8_t *)&input_mode + 3);
 }
 
-void SDC104::create_cmd_set_input_position(CAN_message_t &msg, float input_position, int16_t velocity_ff, int16_t torque_ff) {
+void SDC104::create_cmd_set_input_position(CAN_message_t &msg, float input_position, int16_t velocity_ff,
+                                           int16_t torque_ff) {
     msg.id = ((m_base_id + m_physical_id) << 5) | CMD_SET_INPUT_POSITION;
     memset(msg.buf, 0, 8);
 
@@ -437,7 +439,8 @@ void SDC104::create_cmd_set_traj_velocity_limit(CAN_message_t &msg, float traj_v
     msg.buf[3] = *((uint8_t *)&traj_velocity_limit + 3);
 }
 
-void SDC104::create_cmd_set_traj_acceleration_limit(CAN_message_t &msg, float traj_acceleration_limit, float traj_deceleration_limit) {
+void SDC104::create_cmd_set_traj_acceleration_limit(CAN_message_t &msg, float traj_acceleration_limit,
+                                                    float traj_deceleration_limit) {
     msg.id = ((m_base_id + m_physical_id) << 5) | CMD_SET_TRAJ_ACCELERATION_LIMIT;
     memset(msg.buf, 0, 8);
 

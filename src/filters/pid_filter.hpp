@@ -2,7 +2,6 @@
 #include "math.h"
 #include <Arduino.h>
 
-
 /// @brief PIDF filter used in controls. Gains are configurable via K
 struct PIDFilter {
     /// @brief proportional gain
@@ -23,7 +22,7 @@ struct PIDFilter {
     float setpoint = 0;
     /// @brief estimate
     float measurement = 0;
-    
+
     /// @brief whether to wrap error value
     bool wrap = false;
     /// @brief wrapping min value
@@ -38,13 +37,16 @@ struct PIDFilter {
     /// @return pidf output
     float filter(float dt, bool bound, bool wrap) {
         float error = setpoint - measurement;
-        if (error > PI && wrap) error -= 2 * PI;
-        if (error < -PI && wrap) error += 2 * PI;
+        if (error > PI && wrap)
+            error -= 2 * PI;
+        if (error < -PI && wrap)
+            error += 2 * PI;
         // if(wrap) Serial.println(error);
         sumError += error * dt;
         float output = (kp * error) + (kd * ((error - prevError) / dt)) + kf;
         prevError = error;
-        if (fabs(output) > 1.0 && bound) output /= fabs(output);
+        if (fabs(output) > 1.0 && bound)
+            output /= fabs(output);
         return output;
     }
 

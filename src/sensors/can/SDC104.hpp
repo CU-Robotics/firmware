@@ -12,7 +12,8 @@ class SDC104 : public Motor {
     SDC104() = delete;
 
     /// @brief Main constructor. Defines the controller type, global ID, id, can bus, and motor type
-    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor type, and motor name.
+    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor
+    /// type, and motor name.
     SDC104(Cfg::Motor motor_config) : Motor(motor_config) {}
 
     /// @brief Destructor, does nothing
@@ -20,13 +21,28 @@ class SDC104 : public Motor {
 
   public:
     /// @brief The current driver state/mode
-    enum class AxisState : uint8_t { UNDEFINED = 0, IDLE = 1, FULL_CALIBRATION = 3, MOTOR_CALIBRATION = 4, ENCODER_CALIBRATION = 7, CLOSED_LOOP_CONTROL = 8 };
+    enum class AxisState : uint8_t {
+        UNDEFINED = 0,
+        IDLE = 1,
+        FULL_CALIBRATION = 3,
+        MOTOR_CALIBRATION = 4,
+        ENCODER_CALIBRATION = 7,
+        CLOSED_LOOP_CONTROL = 8
+    };
 
     /// @brief The current control mode
     enum class ControlMode : uint32_t { VOLTAGE = 0, TORQUE = 1, VELOCITY = 2, POSITION = 3 };
 
     /// @brief The current input mode
-    enum class InputMode : uint32_t { IDLE = 0, DIRECT = 1, SPEED_RAMP = 2, POSITION_FILTERING = 3, TRAPEZOIDAL_CURVES = 5, TORQUE_RAMP = 6, MIT_CONTROL = 9 };
+    enum class InputMode : uint32_t {
+        IDLE = 0,
+        DIRECT = 1,
+        SPEED_RAMP = 2,
+        POSITION_FILTERING = 3,
+        TRAPEZOIDAL_CURVES = 5,
+        TORQUE_RAMP = 6,
+        MIT_CONTROL = 9
+    };
 
   public:
     /// @brief Initialize the motor by putting it in idle
@@ -39,9 +55,11 @@ class SDC104 : public Motor {
     /// @return 0 on failure, 1 on success
     int read(CAN_message_t &msg) override;
 
-    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent over the CAN line
+    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent
+    /// over the CAN line
     /// @param msg The message buffer to fill data into
-    /// @return The index in the buffer where the motor data was written. The SDC104 driver will always write 8 bytes so this will always return 0
+    /// @return The index in the buffer where the motor data was written. The SDC104 driver will always write 8 bytes so
+    /// this will always return 0
     /// @note Does not issue a CAN command over the bus
     /// @note The SDC104 only sends heartbeats on its own, so status has to be requested. Queued one-shot commands
     /// (mode, axis state, ...) are sent first, each once; otherwise calls alternate between the current torque/speed
@@ -175,7 +193,8 @@ class SDC104 : public Motor {
     /// @brief Create a set controller mode command
     /// @param msg The msg to fill in
     /// @param control_mode 0: voltage control, 1: torque control, 2: velocity control, 3: position control
-    /// @param input_mode 0: idle, 1: direct, 2: speed ramp, 3: position filtering, 5: trapezoidal curves, 6: torque ramp, 9: MIT control
+    /// @param input_mode 0: idle, 1: direct, 2: speed ramp, 3: position filtering, 5: trapezoidal curves, 6: torque
+    /// ramp, 9: MIT control
     void create_cmd_set_controller_mode(CAN_message_t &msg, uint32_t control_mode, uint32_t input_mode);
 
     /// @brief Create a set input position command
@@ -183,7 +202,8 @@ class SDC104 : public Motor {
     /// @param input_position The new input position in rev
     /// @param velocity_ff The velocity feedforward in 0.001rev/s
     /// @param torque_ff The torque feedforward in 0.001Nm
-    void create_cmd_set_input_position(CAN_message_t &msg, float input_position, int16_t velocity_ff, int16_t torque_ff);
+    void create_cmd_set_input_position(CAN_message_t &msg, float input_position, int16_t velocity_ff,
+                                       int16_t torque_ff);
 
     /// @brief Create a set input velocity command
     /// @param msg The msg to fill in
@@ -215,7 +235,8 @@ class SDC104 : public Motor {
     /// @param msg The msg to fill in
     /// @param traj_acceleration_limit The new trajectory acceleration limit in rev/s^2
     /// @param traj_deceleration_limit The new trajectory deceleration limit in rev/s^2
-    void create_cmd_set_traj_acceleration_limit(CAN_message_t &msg, float traj_acceleration_limit, float traj_deceleration_limit);
+    void create_cmd_set_traj_acceleration_limit(CAN_message_t &msg, float traj_acceleration_limit,
+                                                float traj_deceleration_limit);
 
     /// @brief Create a set trajectory inertia command
     /// @param msg The msg to fill in
@@ -332,7 +353,8 @@ class SDC104 : public Motor {
         uint8_t life_seq;
     } m_heartbeat = {};
 
-    /// @brief What error type is currently being requested. 0: motor abnormality, 1: encoder exception, 3: control exception, 4: system exception
+    /// @brief What error type is currently being requested. 0: motor abnormality, 1: encoder exception, 3: control
+    /// exception, 4: system exception
     enum class ErrorRequestType { MOTOR = 0, ENCODER = 1, CONTROL = 3, SYSTEM = 4 };
     /// @brief The current error request type
     ErrorRequestType m_error_request_type = ErrorRequestType::MOTOR;

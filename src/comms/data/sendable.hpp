@@ -1,43 +1,43 @@
 #pragma once
 
-#include <type_traits>                          // for is_base_of, is_copy_constructible
-#include "comms/comms_layer.hpp"                // for CommsLayer
+#include "comms/comms_layer.hpp" // for CommsLayer
+#include <type_traits>           // for is_base_of, is_copy_constructible
 
 namespace Comms {
 
 // Forward declaration since CommsLayer is required in Sendable.
 struct CommsData;
-    
+
 /// @brief Sendable is a wrapper around a CommsData struct that allows it to be sent over comms.
 /// @tparam T The type of data to be sent.
-template <typename T> 
-struct Sendable {
-    static_assert(std::is_base_of<CommsData, T>::value, "The datatype stored in Comms::Container must be a subtype of CommsData");
-    static_assert(std::is_copy_constructible<T>::value, "The datatype stored in Comms::Container must be copy constructible");
-public:
+template <typename T> struct Sendable {
+    static_assert(std::is_base_of<CommsData, T>::value,
+                  "The datatype stored in Comms::Container must be a subtype of CommsData");
+    static_assert(std::is_copy_constructible<T>::value,
+                  "The datatype stored in Comms::Container must be copy constructible");
+
+  public:
     /// @brief Default constructor.
     Sendable() = default;
 
     /// @brief Implicit constructor.
     /// @param data The data to be sent.
-    Sendable(const T& data) : data(data) {}
+    Sendable(const T &data) : data(data) {}
 
     /// @brief Add this Sendable to the comms layer to be sent.
-    void send_to_comms() {
-        comms_layer.queue_data(&data);
-    }
+    void send_to_comms() { comms_layer.queue_data(&data); }
 
     /// @brief Copy assignment operator. Allows easier creation of Sendables.
     /// @param rhs The data to copy into this Sendable. This is implicitly passed in.
     /// @return A reference to this Sendable.
-    Sendable<T>& operator=(const T& rhs) {
+    Sendable<T> &operator=(const T &rhs) {
         data = rhs;
         return *this;
     }
 
-public:
+  public:
     /// @brief The data to be sent over comms.
     T data;
 };
 
-}   // namespace Comms
+} // namespace Comms

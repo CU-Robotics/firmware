@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-#define PROF_MAX_SECTIONS 10   // max number of active profiling sections
+#define PROF_MAX_SECTIONS 10  // max number of active profiling sections
 #define PROF_MAX_NAME 16      // max length of section name
 #define PROF_MAX_TIMES (1000) // max number of start/end times per section
 
@@ -16,9 +16,9 @@ struct Profiler {
     struct profiler_section_t {
         /// @brief Start time for the current profiling section
         uint32_t start_time = 0;
-		/// @brief Average time of section
-		float avg_time = 0.0f;
-		/// @brief max time of section
+        /// @brief Average time of section
+        float avg_time = 0.0f;
+        /// @brief max time of section
         uint32_t max_time = 0;
         /// @brief Number of start/end times recorded
         uint32_t count = 0;
@@ -39,8 +39,8 @@ struct Profiler {
     /// @param name The name of the section to end
     void end(const char *name);
 
-	/// @brief print formatted summary of all sections
-	void print_summary();
+    /// @brief print formatted summary of all sections
+    void print_summary();
 };
 
 extern Profiler prof; // Global profiler

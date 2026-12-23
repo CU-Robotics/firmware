@@ -41,7 +41,8 @@ class SteadywinGIM : public Motor {
     SteadywinGIM() = delete;
 
     /// @brief Main constructor. Defines the controller type, global ID, id, and can bus
-    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor type, and motor name.
+    /// @param motor_config The configuration for this motor, including its controller type, physical bus and id, motor
+    /// type, and motor name.
     SteadywinGIM(const Cfg::Motor &motor_config) : Motor(motor_config) {
         // GIM frames use the bare CAN ID, both directions
         m_base_id = 0;
@@ -88,12 +89,15 @@ class SteadywinGIM : public Motor {
     /// @brief Common read command. Parses the status in torque/speed control replies
     /// @param msg The message buffer to fill data into
     /// @return 0 if the message is not for this motor, 1 otherwise
-    /// @note m_state.position is the raw 16 bit position count, like the other drivers' encoder counts. Use get_position_rad() for radians
+    /// @note m_state.position is the raw 16 bit position count, like the other drivers' encoder counts. Use
+    /// get_position_rad() for radians
     int read(CAN_message_t &msg) override;
 
-    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent over the CAN line
+    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent
+    /// over the CAN line
     /// @param msg The message buffer to fill data into
-    /// @return The index in the buffer where the motor data was written. The MG8016E-i6 driver will always write 8 bytes so this will always return 0
+    /// @return The index in the buffer where the motor data was written. The MG8016E-i6 driver will always write 8
+    /// bytes so this will always return 0
     /// @note Does not issue a CAN command over the bus
     /// @note Return value is mostly useless for this motor, it will always be 0
     int write(CAN_message_t &msg) const override;
@@ -103,11 +107,13 @@ class SteadywinGIM : public Motor {
     void zero_motor() override;
 
     /// @brief Write the motor's torque
-    /// @param torque Torque from -1.0f to 1.0f. This gets clamped into this range and then scaled to the motor type's max torque.
+    /// @param torque Torque from -1.0f to 1.0f. This gets clamped into this range and then scaled to the motor type's
+    /// max torque.
     void execute_motor_torque_command(float torque) override;
 
     /// @brief Write the motor's speed
-    /// @param speed Speed from -1.0f to 1.0f. This gets clamped into this range and then scaled to the individual motor type's max speed.
+    /// @param speed Speed from -1.0f to 1.0f. This gets clamped into this range and then scaled to the individual motor
+    /// type's max speed.
     void write_motor_speed(float speed);
 
     /// @brief Get the last reported output shaft position
@@ -137,7 +143,8 @@ class SteadywinGIM : public Motor {
     /// @brief The motor's maximum speed in RPM (determined by "motor_type" switch in the constructor)
     float m_max_speed = 0.0f;
 
-    /// @brief The rated current in A configured in the motor's driver (determined by "motor_type" switch in the constructor)
+    /// @brief The rated current in A configured in the motor's driver (determined by "motor_type" switch in the
+    /// constructor)
     float m_rated_current = 0.0f;
 
     /// @brief Fraction of rated current * Kt that torque commands are clamped to, a margin under the driver's cutoff
@@ -160,14 +167,17 @@ class SteadywinGIM : public Motor {
 
     /// @brief Creates a command to modify the configuration
     /// @param buf Output buffer to write command to
-    /// @param conf_type 1 byte. 0x00 indicates data is a 32-bit signed INTEGER. 0x01 indicates that data is a 32-bit signed FLOAT.
-    /// @param conf_id 1 byte specifying which configuration to modify. these are found on page number 7 of https://14180476.s21i.faiusr.com/61/ABUIABA9GAAgqPvVqgYo-uLA7Ac.pdf?v=1708485774
+    /// @param conf_type 1 byte. 0x00 indicates data is a 32-bit signed INTEGER. 0x01 indicates that data is a 32-bit
+    /// signed FLOAT.
+    /// @param conf_id 1 byte specifying which configuration to modify. these are found on page number 7 of
+    /// https://14180476.s21i.faiusr.com/61/ABUIABA9GAAgqPvVqgYo-uLA7Ac.pdf?v=1708485774
     /// @param data 4 bytes of data to write to the configuration.
     void create_cmd_modify_configuration(uint8_t buf[8], uint8_t conf_type, uint8_t conf_id, uint32_t data);
 
     /// @brief Creates a command to retrieve the motor's configuration
     /// @param buf Output buffer to write command to
-    /// @param conf_type 1 byte. 0x00 indicates data is a 32-bit signed INTEGER. 0x01 indicates that data is a 32-bit signed FLOAT.
+    /// @param conf_type 1 byte. 0x00 indicates data is a 32-bit signed INTEGER. 0x01 indicates that data is a 32-bit
+    /// signed FLOAT.
     /// @param conf_id 1 byte specifying which configuration to retrieve.
     void create_cmd_retrieve_configuration(uint8_t buf[8], uint8_t conf_type, uint8_t conf_id);
 

@@ -34,7 +34,7 @@ Pin pin_at(float joint) {
     const float x = PIVOT_X + ARM * std::cos(angle);
     const float y = PIVOT_Y + ARM * std::sin(angle);
     const float distance = std::hypot(x, y);
-    return { x, y, distance, (CRANK * CRANK + distance * distance - COUPLER * COUPLER) / (2 * CRANK * distance) };
+    return {x, y, distance, (CRANK * CRANK + distance * distance - COUPLER * COUPLER) / (2 * CRANK * distance)};
 }
 } // namespace
 

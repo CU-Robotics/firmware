@@ -1,15 +1,22 @@
 #pragma once
 
-#include "comms/data/comms_data.hpp"            // for CommsData
 #include "comms/config_data/sensor.hpp"
+#include "comms/data/comms_data.hpp" // for CommsData
 
 /// @brief Limit switch data for comms
 struct LimitSwitchData : Comms::CommsData {
-    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the LimitSwitchData struct.
-    LimitSwitchData() : CommsData(Comms::TypeLabel::LimitSwitchData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(LimitSwitchData)) { }
-    /// @brief Constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the LimitSwitchData struct, and also sets the switch name.
+    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium,
+    /// priority, and data size for the LimitSwitchData struct.
+    LimitSwitchData()
+        : CommsData(Comms::TypeLabel::LimitSwitchData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(LimitSwitchData)) {}
+    /// @brief Constructor that initializes the CommsData with the correct type label, physical medium, priority, and
+    /// data size for the LimitSwitchData struct, and also sets the switch name.
     /// @param name The name of the limit switch that this data corresponds to.
-    LimitSwitchData(Cfg::SensorName name) : CommsData(Comms::TypeLabel::LimitSwitchData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(LimitSwitchData)), switch_name(name) { }
+    LimitSwitchData(Cfg::SensorName name)
+        : CommsData(Comms::TypeLabel::LimitSwitchData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(LimitSwitchData)),
+          switch_name(name) {}
     /// @brief The name of the limit switch that this data corresponds to.
     Cfg::SensorName switch_name = Cfg::SensorName::UnsetSensorName;
     /// @brief Whether the limit switch is currently pressed. 1 for pressed, 0 for not pressed.

@@ -1,12 +1,11 @@
 #include "C610.hpp"
 
-void C610::init() {
-    zero_motor();
-}
+void C610::init() { zero_motor(); }
 
-int C610::read(CAN_message_t& msg) {
+int C610::read(CAN_message_t &msg) {
     // check the msg id and bus to see if this msg is for this motor
-    if (!check_msg_id(msg)) return 0;
+    if (!check_msg_id(msg))
+        return 0;
 
     // set m_input from msg
     memcpy(&m_input, &msg, sizeof(CAN_message_t));
@@ -20,12 +19,12 @@ int C610::read(CAN_message_t& msg) {
     float rad_per_sec = rpm * ((2 * PI) / 60);
     m_state.speed = rad_per_sec;
     m_state.position = (m_input.buf[0] << 8) | m_input.buf[1];
-    m_state.temperature = 0;    // we dont get temperature from C610
-    
+    m_state.temperature = 0; // we dont get temperature from C610
+
     return 1;
 }
 
-int C610::write(CAN_message_t& msg) const {
+int C610::write(CAN_message_t &msg) const {
     // set ID
     msg.id = m_output.id;
 
@@ -50,8 +49,10 @@ void C610::zero_motor() {
 
 void C610::execute_motor_torque_command(float torque) {
     // clamp torque to -1 to 1 just in case. We dont want to overflow the int
-    if (torque < -1.0f) torque = -1.0f;
-    if (torque > 1.0f) torque = 1.0f;
+    if (torque < -1.0f)
+        torque = -1.0f;
+    if (torque > 1.0f)
+        torque = 1.0f;
 
     // map the normalized torque value to the actual torque value
     float mapped_torque = torque * m_max_torque;
@@ -64,14 +65,14 @@ void C610::execute_motor_torque_command(float torque) {
 
     // set the output ID
     if (message_id == 0)
-        m_output.id = 0x200;    // first 4 motors
+        m_output.id = 0x200; // first 4 motors
     else
-        m_output.id = 0x1FF;    // last 4 motors
-    
+        m_output.id = 0x1FF; // last 4 motors
+
     // get the per-struct motor ID
     uint8_t motor_id = (m_physical_id - 1) % 4;
 
     // fill in the output array
-    m_output.buf[motor_id * 2] = (int_torque >> 8) & 0xFF;  // upper byte
-    m_output.buf[motor_id * 2 + 1] = int_torque & 0xFF;     // lower byte
+    m_output.buf[motor_id * 2] = (int_torque >> 8) & 0xFF; // upper byte
+    m_output.buf[motor_id * 2 + 1] = int_torque & 0xFF;    // lower byte
 }

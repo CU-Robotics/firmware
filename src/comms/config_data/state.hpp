@@ -1,6 +1,6 @@
 #pragma once
-#include <stdint.h>
 #include "comms/data/comms_data.hpp" // for CommsData, TypeLabel,
+#include <stdint.h>
 
 namespace Cfg {
 /// @brief StateName is a unique identifier for every possible robot state that we want to estimate and control.
@@ -20,7 +20,8 @@ enum class StateName : uint32_t {
     ArmYaw,
     ArmPitch3,
     ArmRoll,
-    StructPadding, // needed to make the enum size even (16) so that rust and cpp structs can work without having padding
+    StructPadding, // needed to make the enum size even (16) so that rust and cpp structs can work without having
+                   // padding
 
     StateNameCount
 };
@@ -50,13 +51,16 @@ struct StateLimit {
     Limit acceleration;
 };
 
-/// @brief The `State` struct represents the configuration for a state, including its reference limits, governor type, whether it is wrapping, and its name.
+/// @brief The `State` struct represents the configuration for a state, including its reference limits, governor type,
+/// whether it is wrapping, and its name.
 struct State : Comms::CommsData {
-    /// @brief The reference limits for this state. The reference governor uses these values to determine how to limit the reference state that the controllers are trying to achieve.
+    /// @brief The reference limits for this state. The reference governor uses these values to determine how to limit
+    /// the reference state that the controllers are trying to achieve.
     StateLimit reference_limits;
-    /// @brief The physical limits for this state. 
+    /// @brief The physical limits for this state.
     StateLimit physical_limits;
-    /// @brief The governor type for this state. This determines whether the reference governor limits the position, velocity, or acceleration reference for this state.
+    /// @brief The governor type for this state. This determines whether the reference governor limits the position,
+    /// velocity, or acceleration reference for this state.
     StateOrder governor_type = StateOrder::Position;
     /// @brief whether this state's position value wraps between the position reference limits.
     uint32_t is_wrapping = 0;
@@ -64,8 +68,9 @@ struct State : Comms::CommsData {
     StateName name = StateName::UnsetStateName;
     /// @brief The maximum acceptable error between the estimate and target for this state before entering safety mode
     float max_controller_error = 0.0f;
-    /// @brief The maximum time in microseconds that a check (controller error or estimator state violation) can exceed its limit before entering safety mode
+    /// @brief The maximum time in microseconds that a check (controller error or estimator state violation) can exceed
+    /// its limit before entering safety mode
     uint32_t max_error_exceed_time_us = 0;
 };
 
-};
+}; // namespace Cfg

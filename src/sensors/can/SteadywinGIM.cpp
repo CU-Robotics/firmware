@@ -13,7 +13,8 @@ int SteadywinGIM::read(CAN_message_t &msg) {
     // Byte1 of every reply is the result code, 0x00 is success
     uint8_t res = msg.buf[1];
     if (res != 0x00) {
-        SystemLog.error(Subsystem::MOTORS, "GIM %u: command 0x%02X failed with RES 0x%02X\n", m_physical_id, cmd_byte, res);
+        SystemLog.error(Subsystem::MOTORS, "GIM %u: command 0x%02X failed with RES 0x%02X\n", m_physical_id, cmd_byte,
+                        res);
         return 1;
     }
 

@@ -10,6 +10,10 @@ ifneq ($(filter release,$(MAKECMDGOALS)),)
 	BUILD_TYPE := release
 endif
 
+ifeq ($(BUILD_TYPE),release)
+    FEATURE_DEFINES += -DFW_RELEASE
+endif
+
 BUILD_DIR := $(BUILD_BASE_DIR)/$(BUILD_TYPE)
 TOOLS_DIR := tools
 
@@ -48,6 +52,7 @@ HOST_TEST_SRC_test_utils := $(TEST_DIR)/test_utils/test_main.cpp src/utils/wrapp
 HOST_TEST_SRC_test_fltrs := $(TEST_DIR)/test_fltrs/test_main.cpp src/filters/pid_filter.cpp src/filters/lowpass_filter.cpp
 HOST_TEST_SRC_test_controls := $(TEST_DIR)/test_controls/test_main.cpp src/controls/controller.cpp src/controls/pitch_linkage.cpp
 HOST_TEST_SRC_test_sensors := $(TEST_DIR)/test_sensors/test_main.cpp src/sensors/buff_encoder.cpp src/utils/system_log.cpp
+HOST_TEST_SRC_test_safety := $(TEST_DIR)/test_safety/test_main.cpp src/utils/safety_state.cpp
 
 TEENSY_SRC_DIRS := teensy4
 LIBRARY_SRC_DIRS := libraries
@@ -84,7 +89,9 @@ ARCH_FLAGS := -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-d16 -mthumb
 
 BOARD_DEFINES := -DF_CPU=600000000 -D__IMXRT1062__ -DTEENSYDUINO=159 -DARDUINO_TEENSY41 -DARDUINO=10813
 USB_DEFINES := -DUSB_CUSTOM -DLAYOUT_US_ENGLISH
-PROJECT_DEFINES := $(BOARD_DEFINES) $(USB_DEFINES) -DFIRMWARE $(FEATURE_DEFINES)
+# QNEthernet/lwIP config (kept out of the vendored library so it can be updated as a drop-in)
+QNETHERNET_DEFINES := -DLWIP_TCP=0 -DMEMP_NUM_TCP_PCB=0 -DLWIP_DHCP=0 -DLWIP_ICMP=0 -DLWIP_IGMP=0 -DMEMP_NUM_IGMP_GROUP=0
+PROJECT_DEFINES := $(BOARD_DEFINES) $(USB_DEFINES) -DFIRMWARE $(FEATURE_DEFINES) $(QNETHERNET_DEFINES)
 
 # -MMD: Generate dependency files for each source file
 # -MP: Add a phony target for each dependency to avoid errors if the dependency is missing
@@ -187,6 +194,10 @@ $(TARGET_DUMP): $(TARGET_ELF)
 
 # Ensure git_scraper finishes before compiling any object files
 $(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS): | git_scraper
+
+# Rebuild every object when the Makefile changes, since compiler flags and
+# defines (e.g. QNETHERNET_DEFINES) live here and aren't tracked by the .d files
+$(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS): Makefile
 
 
 $(BUILD_DIR)/%.c.o: %.c
