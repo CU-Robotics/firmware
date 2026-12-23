@@ -346,7 +346,9 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
     //     odom_pos_diff[i] = rev_diff[i] * odom_wheel_radius;
     //     total_odom_pos[i] = odom_pos_diff[i] + total_odom_pos[i];
     // }
-    float global_chassis_angle = yaw_angle - yaw_enc_angle;
+    // yaw_enc_angle is the chassis's angle from the gimbal (what xdrive_mix takes), so the chassis's in the world is
+    // the gimbal's plus it
+    float global_chassis_angle = yaw_angle + yaw_enc_angle;
     while (global_chassis_angle >= PI)
         global_chassis_angle -= 2 * PI;
     while (global_chassis_angle <= -PI)
@@ -398,10 +400,9 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
 
     float vel_estimate[3];
 
-    vel_estimate[0] =
-        (cos(yaw_enc_angle - yaw_angle) * vel_solutions[0][0] + sin(yaw_enc_angle - yaw_angle) * vel_solutions[0][1]);
-    vel_estimate[1] =
-        (-sin(yaw_enc_angle - yaw_angle) * vel_solutions[0][0] + cos(yaw_enc_angle - yaw_angle) * vel_solutions[0][1]);
+    // from the chassis's axes to the world's
+    vel_estimate[0] = cos(global_chassis_angle) * vel_solutions[0][0] - sin(global_chassis_angle) * vel_solutions[0][1];
+    vel_estimate[1] = sin(global_chassis_angle) * vel_solutions[0][0] + cos(global_chassis_angle) * vel_solutions[0][1];
     vel_estimate[2] = vel_solutions[0][2];
 
     // integrate to find pos
