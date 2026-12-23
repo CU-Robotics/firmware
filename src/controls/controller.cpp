@@ -27,7 +27,6 @@ MotorVelocities xdrive_mix(float x, float y, float rot, float heading) {
 #ifndef UNIT_TEST
 
 // Host tests compile the same calculations without the hardware controllers.
-#include "controls/pitch_linkage.hpp"
 #include "sensors/RefSystem.hpp"
 #include "sensors/can/motor.hpp"
 #include "utils/safety_state.hpp"
@@ -597,13 +596,18 @@ void ArmJointController::step(RobotStateArray &reference_array, RobotStateArray 
     float estimate_position = estimate_array[joint_state].get_position();
     float estimate_velocity = estimate_array[joint_state].get_velocity();
 
-    if (through_pitch_linkage) {
-        // run the loops on the crank the motor turns: its speed for each rad/s of the joint changes with the joint
-        // angle
-        reference_velocity *= pitch_linkage::crank_ratio(reference_position);
-        estimate_velocity *= pitch_linkage::crank_ratio(estimate_position);
-        reference_position = pitch_linkage::crank_from_joint(reference_position);
-        estimate_position = pitch_linkage::crank_from_joint(estimate_position);
+    if (linkage) {
+        // the crank gives the joint its torque times this ratio, so with the gains divided by it they mean the same all
+        // along the joint. Gains on the crank's own angle can't suit both the middle, where the motor feels the whole
+        // arm, and the ends, where it feels almost only its rotor. (Scaling the output instead would come after the
+        // PIDs' own clamps, and leave most of the motor's torque unused.)
+        const float ratio = linkage->crank_ratio(estimate_position);
+        for (PIDFilter *pid : {&pidp, &pidv}) {
+            pid->kp /= ratio;
+            pid->ki /= ratio;
+            pid->kd /= ratio;
+            pid->kf /= ratio;
+        }
     }
 
     pidp.setpoint = reference_position;

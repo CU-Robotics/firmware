@@ -27,6 +27,7 @@ MotorVelocities xdrive_mix(float x, float y, float rot, float heading);
 
 // Host tests exercise the calculations without Teensy hardware dependencies.
 #ifndef UNIT_TEST
+#include "arm_linkage.hpp"
 #include "estimator.hpp"
 #include "filters/pid_filter.hpp"
 #include "sensors/can/motor.hpp"
@@ -687,8 +688,8 @@ struct ArmJointController : public Controller {
     std::shared_ptr<Motor> joint_motor;
     /// @brief state name for the joint
     const Cfg::StateName &joint_state;
-    /// @brief whether the joint is driven through the pitch linkage, so the loops run on its crank's angle
-    bool through_pitch_linkage;
+    /// @brief the linkage whose crank the motor turns; null if it drives the joint directly
+    const ArmLinkage *linkage;
 
     /// @brief error tracking for the joint
     ErrorMonitor joint_error_monitor;
@@ -699,12 +700,12 @@ struct ArmJointController : public Controller {
     /// @param can reference to the CAN manager to get motor objects so we can write directly to motors
     /// @param available_motors list of motor names that are available to be used; this is to prevent multiple
     /// controllers from trying to control the same motor
-    /// @param through_pitch_linkage true if the joint is driven through the pitch linkage
+    /// @param linkage the linkage whose crank the motor turns, or null if it drives the joint directly
     ArmJointController(const Cfg::Controller &controller_config, CANManager &can,
-                       std::vector<Cfg::MotorName> &available_motors, bool through_pitch_linkage)
+                       std::vector<Cfg::MotorName> &available_motors, const ArmLinkage *linkage)
         : Controller(controller_config),
           joint_state(controller_config.get_state_name_by_generic_use(Cfg::GenericControllerStateUse::ArmJoint)),
-          through_pitch_linkage(through_pitch_linkage) {
+          linkage(linkage) {
         full_state_position_controller =
             controller_config.get_sub_controller_by_type(Cfg::SubControllerType::FullStatePositionController);
         full_state_velocity_controller =

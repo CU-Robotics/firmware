@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <limits>
 #include "controls/controller.hpp"
+#include "controls/linear_linkage.hpp"
 #include "controls/pitch_linkage.hpp"
 #include <unity.h>
 
@@ -222,6 +223,47 @@ void test_pitch_linkage_is_finite_everywhere(void) {
     }
 }
 
+// Engineer Arm Linear Linkage
+
+void test_linear_linkage_matches_cad(void) {
+    // The elbow and the slide's pin in the CAD, retracted
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, -2.9411f, linear_linkage::crank_from_joint(0.0f));
+    TEST_ASSERT_FLOAT_WITHIN(2e-3f, -0.1793f, linear_linkage::crank_from_joint(0.53f));
+    TEST_ASSERT_FLOAT_WITHIN(1e-2f, 3.05f, linear_linkage::crank_ratio(0.3f));
+}
+
+void test_linear_linkage_is_continuous_and_round_trips(void) {
+    float previous = linear_linkage::crank_from_joint(-0.001f);
+    for (float joint = 0.0f; joint <= 0.53f; joint += 0.001f) {
+        const float crank = linear_linkage::crank_from_joint(joint);
+        TEST_ASSERT_TRUE(crank > previous && crank - previous < 0.05f);
+        TEST_ASSERT_FLOAT_WITHIN(1e-6f, joint, linear_linkage::joint_from_crank(crank));
+        previous = crank;
+    }
+}
+
+void test_linear_linkage_ratio_is_derivative(void) {
+    const float h = 5e-4f;
+    for (float joint = 0.0f; joint <= 0.52f; joint += 0.01f) {
+        const float finite_difference =
+            (linear_linkage::crank_from_joint(joint + h) - linear_linkage::crank_from_joint(joint - h)) / (2 * h);
+        TEST_ASSERT_FLOAT_WITHIN(1e-2f * finite_difference, finite_difference, linear_linkage::crank_ratio(joint));
+    }
+}
+
+void test_linear_linkage_is_finite_everywhere(void) {
+    // Past both ends of the travel, as the config's physical limits are
+    for (float joint = -0.02f; joint <= 0.6f; joint += 0.0005f) {
+        const float ratio = linear_linkage::crank_ratio(joint);
+        TEST_ASSERT_TRUE(std::isfinite(linear_linkage::crank_from_joint(joint)));
+        TEST_ASSERT_TRUE(ratio > 1.0f && ratio < 100.0f);
+    }
+    for (float crank = -6.3f; crank <= 6.3f; crank += 0.01f) {
+        const float joint = linear_linkage::joint_from_crank(crank);
+        TEST_ASSERT_TRUE(std::isfinite(joint) && joint < 0.5312f);
+    }
+}
+
 void setup() {
     delay(2000);
     UNITY_BEGIN();
@@ -252,6 +294,11 @@ void setup() {
     RUN_TEST(test_pitch_linkage_is_continuous_and_round_trips);
     RUN_TEST(test_pitch_linkage_ratio_is_derivative);
     RUN_TEST(test_pitch_linkage_is_finite_everywhere);
+
+    RUN_TEST(test_linear_linkage_matches_cad);
+    RUN_TEST(test_linear_linkage_is_continuous_and_round_trips);
+    RUN_TEST(test_linear_linkage_ratio_is_derivative);
+    RUN_TEST(test_linear_linkage_is_finite_everywhere);
 
     UNITY_END();
 }

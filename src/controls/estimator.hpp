@@ -1,5 +1,6 @@
 #pragma once
 
+#include "arm_linkage.hpp"
 #include "comms/config_data/estimator.hpp"
 #include "robot_state_array.hpp"
 #include "sensors/can/can_manager.hpp"
@@ -435,14 +436,14 @@ struct ArmJointEstimator : public Estimator {
     std::shared_ptr<Motor> joint_motor;
     /// @brief state name for the joint
     const Cfg::StateName &joint_state;
-    /// @brief joint position (the crank's, through the pitch linkage) when the motor reads 0 rad
+    /// @brief joint position (the crank's, through a linkage) when the motor reads 0 rad
     float joint_offset = 0;
-    /// @brief motor output radians per joint unit (per crank radian, through the pitch linkage)
+    /// @brief motor output radians per joint unit (per crank radian, through a linkage)
     float joint_ratio = 1;
     /// @brief joint direction multiplier, 1 or -1
     float joint_direction = 1;
-    /// @brief whether the motor drives the joint through the pitch linkage, so it reads the crank's angle
-    bool through_pitch_linkage;
+    /// @brief the linkage whose crank the motor turns, and so reads; null if it drives the joint directly
+    const ArmLinkage *linkage;
     /// @brief monitor for joint estimate limits
     ErrorMonitor joint_monitor;
 
@@ -452,9 +453,9 @@ struct ArmJointEstimator : public Estimator {
     /// @param sensor_manager reference to the sensor manager (not used)
     /// @param can reference to the CAN manager to get the joint motor
     /// @param available_states vector of state names that are available
-    /// @param through_pitch_linkage true if the motor drives the joint through the pitch linkage
+    /// @param linkage the linkage whose crank the motor turns, or null if it drives the joint directly
     ArmJointEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
-                      std::vector<Cfg::StateName> available_states, bool through_pitch_linkage);
+                      std::vector<Cfg::StateName> available_states, const ArmLinkage *linkage);
 
     /// @copydoc Estimator::step_states
     void step_states(RobotStateArray &updated_state_array, const RobotStateArray &previous_state_array,

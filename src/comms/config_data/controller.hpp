@@ -93,6 +93,8 @@ enum class ControllerType : uint32_t {
     ArmJointController,
     /// Arm joint driven through the engineer's pitch linkage (see controls/pitch_linkage.hpp)
     ArmLinkagePitchController,
+    /// Arm joint driven through the engineer's slide linkage (see controls/linear_linkage.hpp)
+    ArmLinkageLinearController,
 };
 /// @brief This enum represents the different types of subcontrollers that a controller can be configured to have.
 enum class SubControllerType : uint32_t {

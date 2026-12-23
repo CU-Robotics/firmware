@@ -1,5 +1,7 @@
 #include "estimator_manager.hpp"
 #include "estimator.hpp"
+#include "linear_linkage.hpp"
+#include "pitch_linkage.hpp"
 #include "robot_state_array.hpp"
 
 EstimatorManager::EstimatorManager() {}
@@ -41,11 +43,15 @@ void EstimatorManager::init_estimator(const Cfg::Estimator &estimator_config, Se
         break;
     case Cfg::EstimatorType::ArmJointPosition:
         estimators.push_back(
-            std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can, available_states, false));
+            std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can, available_states, nullptr));
         break;
     case Cfg::EstimatorType::ArmLinkagePitchPosition:
-        estimators.push_back(
-            std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can, available_states, true));
+        estimators.push_back(std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can,
+                                                                 available_states, &pitch_linkage::LINKAGE));
+        break;
+    case Cfg::EstimatorType::ArmLinkageLinearPosition:
+        estimators.push_back(std::make_unique<ArmJointEstimator>(estimator_config, sensor_manager, can,
+                                                                 available_states, &linear_linkage::LINKAGE));
         break;
     default:
         safety::safety_procedure("Invalid estimator type received in config: %u", safety::errorSeverity::Error,

@@ -1,4 +1,6 @@
 #include "controller_manager.hpp"
+#include "linear_linkage.hpp"
+#include "pitch_linkage.hpp"
 #include "utils/system_log.hpp"
 
 void ControllerManager::init(const std::vector<Cfg::Controller> &controller_configurations, CANManager &can,
@@ -40,10 +42,15 @@ void ControllerManager::init_controller(const Cfg::Controller &controller_config
             std::make_unique<LowerFeederController>(controller_config, can, available_motors, state_config));
         break;
     case Cfg::ControllerType::ArmJointController:
-        controllers.push_back(std::make_unique<ArmJointController>(controller_config, can, available_motors, false));
+        controllers.push_back(std::make_unique<ArmJointController>(controller_config, can, available_motors, nullptr));
         break;
     case Cfg::ControllerType::ArmLinkagePitchController:
-        controllers.push_back(std::make_unique<ArmJointController>(controller_config, can, available_motors, true));
+        controllers.push_back(
+            std::make_unique<ArmJointController>(controller_config, can, available_motors, &pitch_linkage::LINKAGE));
+        break;
+    case Cfg::ControllerType::ArmLinkageLinearController:
+        controllers.push_back(
+            std::make_unique<ArmJointController>(controller_config, can, available_motors, &linear_linkage::LINKAGE));
         break;
     default:
         SystemLog.error(Subsystem::Controls, "ControllerManager::init_controller: Unrecognized controller type %d\n",
