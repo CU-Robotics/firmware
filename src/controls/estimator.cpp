@@ -89,7 +89,9 @@ void GimbalAndChassisEstimator::validate(const RobotStateArray &updated_state_ar
     check_state_limits("GimbalAndChassisEstimator", "Chassis Heading", updated_state_array[chassis_heading_state],
                        chassis_heading_monitor);
     check_state_limits("GimbalAndChassisEstimator", "Yaw", updated_state_array[yaw_state], yaw_monitor);
-    check_state_limits("GimbalAndChassisEstimator", "Pitch", updated_state_array[pitch_state], pitch_monitor);
+    if (has_pitch_encoder) {
+        check_state_limits("GimbalAndChassisEstimator", "Pitch", updated_state_array[pitch_state], pitch_monitor);
+    }
 }
 
 GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estimator_config,
@@ -97,8 +99,12 @@ GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estim
                                                      std::vector<Cfg::StateName> available_states)
     : buff_enc_yaw(sensor_manager.get_source_by_name<EncoderSource>(
           estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawBuffEncoder))),
-      buff_enc_pitch(sensor_manager.get_source_by_name<EncoderSource>(
-          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder))),
+      has_pitch_encoder(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder) !=
+                        Cfg::SensorName::UnsetSensorName),
+      buff_enc_pitch(has_pitch_encoder
+                         ? sensor_manager.get_source_by_name<EncoderSource>(
+                               estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder))
+                         : nullptr),
       icm_imu(sensor_manager.get_source_by_name<GyroSource>(
           estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawIcmImu))),
       chassis_x_state(
@@ -109,8 +115,15 @@ GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estim
                                                           estimator_config, available_states)),
       yaw_state(
           get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalYaw, estimator_config, available_states)),
-      pitch_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalPitch, estimator_config,
-                                                available_states)) {
+      pitch_state(has_pitch_encoder
+                      ? get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalPitch, estimator_config,
+                                                      available_states)
+                      : estimator_config.get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::GimbalPitch)) {
+    safety::assert_or_safety_procedure(
+        has_pitch_encoder ||
+            (pitch_state == Cfg::StateName::UnsetStateName && !estimator_config.sensor_info.has_pitch_imu),
+        safety::errorSeverity::Critical,
+        "GimbalAndChassisEstimator: a gimbal pitch state or an IMU on the pitch needs a pitch encoder");
 
     printf("State names: chassis x: %lu, chassis y: %lu, chassis heading: %lu, yaw: %lu, pitch: %lu\n",
            static_cast<uint32_t>(chassis_x_state), static_cast<uint32_t>(chassis_y_state),
@@ -162,7 +175,10 @@ GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estim
 
 void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array,
                                             const RobotStateArray &previous_state_array, int override) {
-    float pitch_enc_angle = (buff_enc_pitch->get_angle() * pitch_encoder_direction) - pitch_encoder_offset;
+    // without a pitch encoder there is no pitch to be off its calibration by
+    float pitch_enc_angle = has_pitch_encoder
+                                ? (buff_enc_pitch->get_angle() * pitch_encoder_direction) - pitch_encoder_offset
+                                : starting_pitch_angle;
     while (pitch_enc_angle >= PI)
         pitch_enc_angle -= 2 * PI;
     while (pitch_enc_angle <= -PI)
@@ -268,7 +284,7 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
     if (dt > .1) {
         dt = 0; // first dt loop generates huge time so check for that
         current_pitch_velocity = 0;
-    } else {
+    } else if (has_pitch_encoder) {
         current_pitch_velocity = (pitch_enc_angle - previous_state_array[pitch_state].get_position()) / dt;
     }
 
@@ -313,9 +329,11 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
     updated_state_array[yaw_state].set_position_no_bound(yaw_angle);
     updated_state_array[yaw_state].set_velocity_no_bound(current_yaw_velocity);
     updated_state_array[yaw_state].set_acceleration_no_bound(roll_angle);
-    updated_state_array[pitch_state].set_position_no_bound(pitch_enc_angle);
-    updated_state_array[pitch_state].set_velocity_no_bound(current_pitch_velocity);
-    updated_state_array[pitch_state].set_acceleration_no_bound(0);
+    if (has_pitch_encoder) {
+        updated_state_array[pitch_state].set_position_no_bound(pitch_enc_angle);
+        updated_state_array[pitch_state].set_velocity_no_bound(current_pitch_velocity);
+        updated_state_array[pitch_state].set_acceleration_no_bound(0);
+    }
     updated_state_array[chassis_heading_state].set_position_no_bound(chassis_angle);
 
     // 3 odom wheel estimation
