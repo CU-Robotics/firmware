@@ -9,14 +9,14 @@
 #include "sensors/ICM20649.hpp"
 #include "sensors/buff_encoder.hpp"
 #include "sensors/sensor.hpp"
-#include "sensors/source.hpp"
+#include "sensors/sensor_sources.hpp"
 
 #include "utils/safety.hpp"
 
 // EventResponder spi_event;
 /// @class SensorManager
 /// @brief Class to manage sensors on the robot
-class SensorManager {
+class SensorManager : public SensorSources {
   public:
     /// @brief Constructor for the SensorManager class
     SensorManager();
@@ -63,12 +63,11 @@ class SensorManager {
         return lookup<SensorType>(name);
     }
 
-    /// @brief Get a source by its name and type. Will trigger safety procedure if the sensor is not found or is not of
-    /// the requested type.
-    /// @tparam T The type of source to get.
-    /// @param name The name of the source to get.
-    /// @return A `shared_ptr` to the sensor with the requested name and type.
-    template <Source T> std::shared_ptr<T> get_source_by_name(const Cfg::SensorName &name) { return lookup<T>(name); }
+    /// @copydoc SensorSources::get_encoder
+    std::shared_ptr<EncoderSource> get_encoder(Cfg::SensorName name) override { return lookup<EncoderSource>(name); }
+
+    /// @copydoc SensorSources::get_gyro
+    std::shared_ptr<GyroSource> get_gyro(Cfg::SensorName name) override { return lookup<GyroSource>(name); }
 
   private:
     /// @brief Map of sensor pointers by name

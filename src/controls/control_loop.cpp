@@ -16,10 +16,10 @@ ControlLoop::ControlLoop(const std::vector<Cfg::State> &state_configs)
     }
 }
 
-void ControlLoop::init(const Cfg::RobotConfig &config, SensorManager &sensor_manager, CANManager &can_manager,
+void ControlLoop::init(const Cfg::RobotConfig &config, SensorSources &sensors, CANManager &can_manager,
                        const RefData &ref_data) {
     m_can = &can_manager;
-    m_estimator_manager.init(config.estimators, sensor_manager, can_manager, ref_data);
+    m_estimator_manager.init(config.estimators, sensors, can_manager, ref_data);
 
     // generate controller outputs based on governed references and estimated
     // state

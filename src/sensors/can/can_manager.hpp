@@ -1,13 +1,13 @@
 #pragma once
 
+#include "can_bus.hpp"
 #include "motor.hpp"
 #include <map>
 #include <memory>
+#include <vector>
+
 /// @brief The maximum number of motors that can be connected to a single bus
 constexpr uint32_t CAN_MAX_MOTORS_PER_BUS = 8u;
-
-/// @brief The number of CAN busses that can be used
-constexpr uint32_t CAN_NUM_BUSSES = 3u;
 
 /// @brief The maximum number of motors that can be connected to the system. Derrived from the max motors per bus
 /// assuming bus 3 only holds non-RM motors
@@ -20,25 +20,13 @@ constexpr uint32_t CAN_2 = 1u;
 /// @brief CAN bus 3 ID
 constexpr uint32_t CAN_3 = 2u;
 
-// Because of how volatile FlexCAN_T4 objects are, there must only ever exist one instance of this class
-// I'm deleting any copy and assignment constructors that may act to create a new instance
-
 /// @brief The overall manager for the CAN busses and motors
-/// @note The construction of FlexCAN_T4 objects in of themselves alters processsor state.
-/// When these are constructed incorrectly, it will exibit the folowing behavior:
-///     reads are fine,
-///     the first write will not hang, the processor will lock up some small (seemingly random) amount of time after the
-///     write call.
-/// Sometimes this even allows lines of code after the first write call to be ran (like prints).
-/// Examples of incorrect construction of FlexCAN_T4 objects include:
-///     construction in function scope (including main),
-///     construction via new (likely, although this is never tested. It is an active issue on FlexCAN_T4's github
-///     though), and construction via copy/assignment.
-/// This is why we heavily manage the construction of the CANManager
+/// @note This touches no hardware beyond the busses it is given, so a simulation can run it as the robot does
 class CANManager {
   public:
-    /// @brief Default constructor. FlexCAN moment for forcing the definition to be in the cpp
-    CANManager();
+    /// @brief Construct a manager with no motors yet
+    /// @param busses The busses, in the order of their IDs in the config. They must outlive this object
+    explicit CANManager(const CanBusses &busses) : m_busses(busses) {}
 
     /// @brief Deleted copy and assignment constructors. This class should only ever have one instance
     /// @param copy The CANManager object to copy
@@ -108,15 +96,8 @@ class CANManager {
     Cfg::MotorName distribute_msg(CAN_message_t &msg);
 
   private:
-    /// @brief CAN bus 1
-    FlexCAN_T4<CAN1, RX_SIZE_256, TX_SIZE_16> m_can1;
-    /// @brief CAN bus 2
-    FlexCAN_T4<CAN2, RX_SIZE_256, TX_SIZE_16> m_can2;
-    /// @brief CAN bus 3
-    FlexCAN_T4<CAN3, RX_SIZE_256, TX_SIZE_16> m_can3;
-
-    /// @brief Array of CAN bus objects for easier access
-    FlexCAN_T4_Base *m_busses[CAN_NUM_BUSSES] = {&m_can1, &m_can2, &m_can3};
+    /// @brief The busses, indexed by bus ID
+    CanBusses m_busses;
 
     /// @brief Map of motor name to allocated motor object pointer
     std::map<Cfg::MotorName, std::shared_ptr<Motor>> m_motor_name_map;
