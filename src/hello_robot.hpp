@@ -7,6 +7,7 @@
 #include "controls/state.hpp"
 #include "git_info.h"
 #include "sensors/can/can_manager.hpp"
+#include "sensors/can/flexcan_bus.hpp"
 
 #include "comms/config_data/state.hpp"
 #include "controls/robot_state_array.hpp"
@@ -59,8 +60,11 @@ class HelloRobot {
     // MANAGERS & HARDWARE INTERFACES
     // ==========================================
 
+    /// @brief The Teensy's CAN busses. HelloRobot must be static for these, see FlexCanBusses.
+    FlexCanBusses can_busses;
+
     /// @brief Manages all CAN bus read/write operations and motor command queues.
-    CANManager can;
+    CANManager can{can_busses.busses()};
 
     /// @brief Manages the ET16S/DR16 radio transmitters
     TransmitterManager transmitter_manager;

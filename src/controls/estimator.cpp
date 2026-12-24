@@ -93,19 +93,16 @@ void GimbalAndChassisEstimator::validate(const RobotStateArray &updated_state_ar
     }
 }
 
-GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estimator_config,
-                                                     SensorManager &sensor_manager, CANManager &can,
-                                                     std::vector<Cfg::StateName> available_states)
-    : buff_enc_yaw(sensor_manager.get_source_by_name<EncoderSource>(
-          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawBuffEncoder))),
+GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors,
+                                                     CANManager &can, std::vector<Cfg::StateName> available_states)
+    : buff_enc_yaw(
+          sensors.get_encoder(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawBuffEncoder))),
       has_pitch_encoder(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder) !=
                         Cfg::SensorName::UnsetSensorName),
-      buff_enc_pitch(has_pitch_encoder
-                         ? sensor_manager.get_source_by_name<EncoderSource>(
-                               estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::PitchBuffEncoder))
-                         : nullptr),
-      icm_imu(sensor_manager.get_source_by_name<GyroSource>(
-          estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawIcmImu))),
+      buff_enc_pitch(has_pitch_encoder ? sensors.get_encoder(estimator_config.get_sensor_name_by_generic_use(
+                                             Cfg::GenericSensorUse::PitchBuffEncoder))
+                                       : nullptr),
+      icm_imu(sensors.get_gyro(estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawIcmImu))),
       chassis_x_state(
           get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ChassisX, estimator_config, available_states)),
       chassis_y_state(
@@ -426,9 +423,8 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
     previous_pos[1] = pos_estimate[1];
 }
 
-FlywheelEstimator::FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
-                                     CANManager &can, std::vector<Cfg::StateName> available_states,
-                                     const RefData &ref_data)
+FlywheelEstimator::FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
+                                     std::vector<Cfg::StateName> available_states, const RefData &ref_data)
     : ref_data(ref_data), ball_exit_velocity(get_state_name_by_generic_use(
                               Cfg::GenericEstimatorStateUse::ShooterBallVelocity, estimator_config, available_states)) {
 
@@ -464,11 +460,11 @@ void FlywheelEstimator::validate(const RobotStateArray &updated_state_array) {
                        flywheel_monitor);
 }
 
-FeederEstimator::FeederEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+FeederEstimator::FeederEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
                                  std::vector<Cfg::StateName> available_states)
     : feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::FeederBallPosition,
                                                       estimator_config, available_states)),
-      feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(
+      feeder_encoder(sensors.get_encoder(
           estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::FeederBuffEncoder))) {
     feeder_offset = estimator_config.sensor_info.feeder_encoder_offset;
     feeder_direction = estimator_config.sensor_info.feeder_direction;
@@ -512,15 +508,15 @@ void LowerFeederEstimator::validate(const RobotStateArray &updated_state_array) 
                        lower_feeder_monitor);
 }
 
-LowerFeederEstimator::LowerFeederEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
+LowerFeederEstimator::LowerFeederEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors,
                                            CANManager &can, std::vector<Cfg::StateName> available_states)
     : feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::FeederBallPosition,
                                                       estimator_config, available_states)),
       lower_feeder_ball_state(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::LowerFeederBallPosition,
                                                             estimator_config, available_states)),
-      feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(
+      feeder_encoder(sensors.get_encoder(
           estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::FeederBuffEncoder))),
-      lower_feeder_encoder(sensor_manager.get_source_by_name<EncoderSource>(
+      lower_feeder_encoder(sensors.get_encoder(
           estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::LowerFeederBuffEncoder))) {
     feeder_offset = estimator_config.sensor_info.feeder_encoder_offset;
     feeder_direction = estimator_config.sensor_info.feeder_direction;
@@ -613,9 +609,8 @@ void LowerFeederEstimator::step_states(RobotStateArray &updated_state_array,
         0); // this is not the acceleration just the encoder value for debugging
 }
 
-ArmJointEstimator::ArmJointEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
-                                     CANManager &can, std::vector<Cfg::StateName> available_states,
-                                     const ArmLinkage *linkage)
+ArmJointEstimator::ArmJointEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
+                                     std::vector<Cfg::StateName> available_states, const ArmLinkage *linkage)
     : joint_state(
           get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ArmJoint, estimator_config, available_states)),
       linkage(linkage) {

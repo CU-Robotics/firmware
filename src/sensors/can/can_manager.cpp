@@ -1,8 +1,6 @@
 #include "can_manager.hpp"
 
 // driver includes are here not in header since they're only needed in the implementation
-#include "comms/data/motor_state_data.hpp"
-#include "comms/data/sendable.hpp"
 #include "sensors/can/C610.hpp"
 #include "sensors/can/C620.hpp"
 #include "sensors/can/MG8016EI6.hpp"
@@ -13,25 +11,10 @@
 #include <cstdint>
 #include <set>
 
-// FlexCAN_T4 moment
-CANManager::CANManager() {}
-
 void CANManager::init(const std::vector<Cfg::Motor> &motor_configs) {
-    // initialize CAN 1
-    m_can1.begin();
-    m_can1.setBaudRate(1000000u); // 1Mbit baud
-    m_can1.enableFIFO(true);
-
-    // initialize CAN 2
-    m_can2.begin();
-    m_can2.setBaudRate(1000000u); // 1Mbit baud
-    m_can2.enableFIFO(true);
-
-    // initialize CAN 3
-    // CAN3 is FD-capable, but the classic FlexCAN_T4 template runs it in CAN 2.0 mode, same as CAN1/2
-    m_can3.begin();
-    m_can3.setBaudRate(1000000u); // 1Mbit baud
-    m_can3.enableFIFO(true);
+    for (CanBus *bus : m_busses) {
+        bus->begin();
+    }
 
     // destroy any motors in existance and initialize to nullptr
     m_motor_name_map.clear();
@@ -90,8 +73,7 @@ void CANManager::read() {
     for (uint32_t bus = 0; bus < CAN_NUM_BUSSES; bus++) {
         // we want to read all the messages from this bus as there might be many queued up
         CAN_message_t msg;
-        // readFIFO, not read: read() checks a random source and returns 0 half the time
-        while (m_busses[bus]->readFIFO(msg)) {
+        while (m_busses[bus]->read(msg)) {
             // distribute the message to the correct motor
             // if this fails, we've received a message that does not match any motor
             // how would this happen?
@@ -172,21 +154,6 @@ void CANManager::write() {
             m_busses[bus]->write(rm_motor_msgs[0]);
             m_busses[bus]->write(rm_motor_msgs[1]);
         }
-    }
-}
-
-void CANManager::send_to_comms() const {
-    for (const auto &[name, motor] : m_motor_name_map) {
-        Comms::Sendable<MotorStateData> motor_state_sendable;
-        MotorState state = motor->get_state();
-        motor_state_sendable.data.motor_name = name;
-        motor_state_sendable.data.torque = state.torque;
-        motor_state_sendable.data.commanded_torque = motor->get_commanded_motor_torque();
-        motor_state_sendable.data.speed = state.speed;
-        motor_state_sendable.data.position = state.position;
-        motor_state_sendable.data.temperature = state.temperature;
-
-        motor_state_sendable.send_to_comms();
     }
 }
 
@@ -286,8 +253,7 @@ void CANManager::init_motors() {
             CAN_message_t msg;
 
             // we want to read all the messages from this bus as there might be many queued up
-            // readFIFO instead of read, see the note in CANManager::read
-            while (m_busses[bus]->readFIFO(msg)) {
+            while (m_busses[bus]->read(msg)) {
                 // try to distribute the message to the correct motor
                 Cfg::MotorName recieving_motor_name = distribute_msg(msg);
 

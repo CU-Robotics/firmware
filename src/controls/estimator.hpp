@@ -5,9 +5,7 @@
 #include "robot_state_array.hpp"
 #include "sensors/RefSystemPacketDefs.hpp"
 #include "sensors/can/can_manager.hpp"
-#include "sensors/encoder_source.hpp"
-#include "sensors/gyro_source.hpp"
-#include "sensors/sensor_manager.hpp"
+#include "sensors/sensor_sources.hpp"
 #include "state.hpp"
 #include "utils/safety.hpp"
 #include "utils/timing.hpp"
@@ -257,10 +255,10 @@ struct GimbalAndChassisEstimator : public Estimator {
   public:
     /// @brief estimate the state of the gimbal
     /// @param estimator_config config data for this estimator
-    /// @param sensor_manager reference to the sensor manager to get sensors
+    /// @param sensors where to get sensors
     /// @param can reference to the CAN manager to get motor objects so we can read directly from motors for odometry
     /// @param available_states vector of state names that are available
-    GimbalAndChassisEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+    GimbalAndChassisEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
                               std::vector<Cfg::StateName> available_states);
 
     /// @copydoc Estimator::step_states
@@ -304,12 +302,12 @@ struct FlywheelEstimator : public Estimator {
   public:
     /// @brief make new flywheel estimator and set can data pointer and num states
     /// @param estimator_config config data for this estimator
-    /// @param sensor_manager reference to the sensor manager to get sensors
+    /// @param sensors where to get sensors
     /// @param can reference to the CAN manager to get motor objects so we can read directly from motors for flywheel
     /// velocity
     /// @param available_states vector of state names that are available
     /// @param ref_data the ref system's data. Must outlive this object
-    FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+    FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
                       std::vector<Cfg::StateName> available_states, const RefData &ref_data);
 
     /// @copydoc Estimator::step_states
@@ -348,10 +346,10 @@ struct FeederEstimator : public Estimator {
   public:
     /// @brief Make new feeder estimator
     /// @param estimator_config config data for this estimator
-    /// @param sensor_manager reference to the sensor manager to get sensors
+    /// @param sensors where to get sensors
     /// @param can reference to the CAN manager (not used)
     /// @param available_states vector of state names that are available
-    FeederEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+    FeederEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
                     std::vector<Cfg::StateName> available_states);
 
     /// @copydoc Estimator::step_states
@@ -422,10 +420,10 @@ struct LowerFeederEstimator : public Estimator {
   public:
     /// @brief Make new feeder estimator
     /// @param estimator_config config data for this estimator
-    /// @param sensor_manager reference to the sensor manager to get sensors
+    /// @param sensors where to get sensors
     /// @param can reference to the CAN manager (not used)
     /// @param available_states vector of state names that are available
-    LowerFeederEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+    LowerFeederEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
                          std::vector<Cfg::StateName> available_states);
 
     /// @copydoc Estimator::step_states
@@ -457,11 +455,11 @@ struct ArmJointEstimator : public Estimator {
   public:
     /// @brief Make new arm joint estimator
     /// @param estimator_config config data for this estimator
-    /// @param sensor_manager reference to the sensor manager (not used)
+    /// @param sensors where to get sensors (not used)
     /// @param can reference to the CAN manager to get the joint motor
     /// @param available_states vector of state names that are available
     /// @param linkage the linkage whose crank the motor turns, or null if it drives the joint directly
-    ArmJointEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+    ArmJointEstimator(const Cfg::Estimator &estimator_config, SensorSources &sensors, CANManager &can,
                       std::vector<Cfg::StateName> available_states, const ArmLinkage *linkage);
 
     /// @copydoc Estimator::step_states

@@ -8,7 +8,7 @@
 #include "controls/reference_governor.hpp"
 #include "controls/robot_state_array.hpp"
 #include "sensors/can/can_manager.hpp"
-#include "sensors/sensor_manager.hpp"
+#include "sensors/sensor_sources.hpp"
 #include "utils/safety_state.hpp"
 
 /// @brief Fraction of a ball past which hold_feeder_position rounds the manual feed target up
@@ -62,11 +62,10 @@ class ControlLoop {
 
     /// @brief Create the estimators and controllers
     /// @param config Robot config. Must outlive this object
-    /// @param sensor_manager Initialized sensors for the estimators to read
+    /// @param sensors Initialized sensors for the estimators to read
     /// @param can_manager Initialized motors to read and command. Must outlive this object
     /// @param ref_data The ref system's data, read every loop. Must outlive this object
-    void init(const Cfg::RobotConfig &config, SensorManager &sensor_manager, CANManager &can_manager,
-              const RefData &ref_data);
+    void init(const Cfg::RobotConfig &config, SensorSources &sensors, CANManager &can_manager, const RefData &ref_data);
 
     /// @brief Take every target from Hive
     /// @param states Target states as they arrive in a packet

@@ -1,5 +1,4 @@
 #pragma once
-#include "source.hpp"
 
 /// @brief Interface for any gyro that provides angular velocity readings.
 class GyroSource {
@@ -16,5 +15,3 @@ class GyroSource {
     /// @return Angular velocity around the Z axis.
     virtual float get_gyro_Z() = 0;
 };
-
-template <> inline constexpr bool is_source_v<GyroSource> = true;

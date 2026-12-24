@@ -45,13 +45,18 @@ HOST_CXX ?= c++
 HOST_CC ?= cc
 HOST_TEST_CPPFLAGS := -I$(TEST_DIR)/host -Isrc -Ilibraries/unity -DUNIT_TEST
 # The control loop runs the real estimators and controllers, over fakes of the hardware they need
-HOST_TEST_CPPFLAGS_test_control_loop := -I$(TEST_DIR)/test_control_loop/fakes -I$(TEST_DIR)/host -Isrc -Ilibraries/unity
+HOST_TEST_CPPFLAGS_test_control_loop := -I$(TEST_DIR)/host -Isrc -Ilibraries/unity
+HOST_TEST_CPPFLAGS_test_can := $(HOST_TEST_CPPFLAGS_test_control_loop)
 # The Teensy build already checks these sources for warnings, and a host compiler has different ones
 HOST_TEST_CXXFLAGS_test_control_loop := -w
+HOST_TEST_CXXFLAGS_test_can := -w
 HOST_TEST_CXXFLAGS := -std=gnu++23 -O0 -g3 -Wall -Werror
 HOST_TEST_CFLAGS := -std=c11 -O0 -g3 -Wall -Werror
 HOST_TEST_UNITY_OBJ := $(TEST_BUILD_DIR)/unity.o
 HOST_TEST_COMMON_SRC := $(TEST_DIR)/host/test_runner.cpp $(HOST_TEST_UNITY_OBJ)
+# the CAN manager and motor drivers, without the Teensy's busses and comms
+HOST_TEST_CAN_SRC := $(filter-out %/flexcan_bus.cpp %/can_manager_comms.cpp,$(wildcard src/sensors/can/*.cpp))
+HOST_TEST_SRC_test_can := $(TEST_DIR)/test_can/test_main.cpp $(HOST_TEST_CAN_SRC) src/utils/system_log.cpp
 HOST_TEST_SRC_test_utils := $(TEST_DIR)/test_utils/test_main.cpp src/utils/wrapping.cpp src/utils/vector_math.cpp
 HOST_TEST_SRC_test_fltrs := $(TEST_DIR)/test_fltrs/test_main.cpp src/filters/pid_filter.cpp src/filters/lowpass_filter.cpp
 HOST_TEST_SRC_test_controls := $(TEST_DIR)/test_controls/test_main.cpp src/controls/controller.cpp src/controls/pitch_linkage.cpp src/controls/linear_linkage.cpp src/controls/arm_gravity.cpp
@@ -59,7 +64,7 @@ HOST_TEST_SRC_test_sensors := $(TEST_DIR)/test_sensors/test_main.cpp src/sensors
 HOST_TEST_SRC_test_safety := $(TEST_DIR)/test_safety/test_main.cpp src/utils/safety_state.cpp
 HOST_TEST_SRC_test_control_loop := $(TEST_DIR)/test_control_loop/test_main.cpp \
 	$(wildcard src/controls/*.cpp) $(wildcard src/filters/*.cpp) src/utils/safety_state.cpp src/utils/system_log.cpp \
-	src/utils/vector_math.cpp src/utils/wrapping.cpp
+	$(HOST_TEST_CAN_SRC) src/utils/vector_math.cpp src/utils/wrapping.cpp
 
 TEENSY_SRC_DIRS := teensy4
 LIBRARY_SRC_DIRS := libraries

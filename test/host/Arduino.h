@@ -1,7 +1,8 @@
 /// @file Arduino.h
 /// @brief Minimal Arduino compatibility definitions for host unit tests.
-/// @details GPIO and delay calls do nothing, millis() always returns zero,
-/// micros() returns host_fake_micros, and serial output is written to standard output.
+/// @details GPIO and delay calls do nothing, millis() follows micros(),
+/// micros() returns host_fake_micros, and serial output is written to standard output. With FW_SIMULATION defined, the
+/// simulation provides micros() and takes the serial output.
 #pragma once
 
 #include <algorithm>
@@ -12,6 +13,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <string>
 
 #ifndef PI
 /// @brief Ratio of a circle's circumference to its diameter.
@@ -72,9 +74,9 @@ inline uint32_t micros() { return host_fake_micros; }
 
 #endif
 
-/// @brief Provide a fixed time value for host tests.
-/// @return Always zero; elapsed time is not simulated.
-inline unsigned long millis() { return 0; }
+/// @brief Provide the time in milliseconds.
+/// @return micros() in milliseconds. It wraps when micros() does, about every 71 minutes, where the Teensy's doesn't.
+inline unsigned long millis() { return micros() / 1000; }
 
 /// @brief Expose the standard infinity check through the Arduino interface.
 using std::isinf;
@@ -96,66 +98,90 @@ class Print {
     virtual size_t write(const uint8_t *buffer, size_t size) = 0;
 };
 
-/// @brief Minimal serial output stub that writes to standard output.
+#ifdef FW_SIMULATION
+
+/// @brief Take serial output. The simulation provides this too, and decides where it goes.
+/// @param text Characters to write, not null-terminated.
+/// @param length Number of characters.
+void host_serial_write(const char *text, size_t length);
+
+#else
+
+/// @brief Write serial output to standard output.
+/// @param text Characters to write, not null-terminated.
+/// @param length Number of characters.
+inline void host_serial_write(const char *text, size_t length) { std::fwrite(text, 1, length, stdout); }
+
+#endif
+
+/// @brief Minimal serial output stub that writes to host_serial_write().
 class HardwareSerial {
   public:
-    /// @brief Write text verbatim to standard output.
+    /// @brief Write text verbatim.
     /// @param text Null-terminated text to write.
-    void print(const char *text) { std::fputs(text, stdout); }
+    void print(const char *text) { host_serial_write(text, std::strlen(text)); }
 
     /// @brief Write text verbatim without interpreting format specifiers.
     /// @param text Null-terminated text to write.
-    void printf(const char *text) { std::fputs(text, stdout); }
+    void printf(const char *text) { print(text); }
 
-    /// @brief Write formatted text to standard output using std::printf.
+    /// @brief Write formatted text.
     /// @tparam Args Types of the formatting arguments.
     /// @param format Null-terminated printf format string.
     /// @param args Values matching the format specifiers.
-    template <typename... Args> void printf(const char *format, Args... args) { std::printf(format, args...); }
+    template <typename... Args> void printf(const char *format, Args... args) {
+        const int length = std::snprintf(nullptr, 0, format, args...);
+        if (length <= 0) {
+            return;
+        }
+        std::string text(static_cast<size_t>(length), '\0');
+        std::snprintf(text.data(), text.size() + 1, format, args...);
+        host_serial_write(text.data(), text.size());
+    }
 
     /// @brief Print a string followed by a newline.
     /// @param value String to print.
-    void println(const char *value) { std::puts(value); }
+    void println(const char *value) { printf("%s\n", value); }
 
     /// @brief Print a character followed by a newline
     /// @param value Character to print
-    void println(char value) { std::printf("%c\n", value); }
+    void println(char value) { printf("%c\n", value); }
 
     /// @brief Print an integral type followed by a newline.
     /// @tparam T Integral type.
     /// @param value Integral value to print.
     template <std::integral T> void println(T value) {
         if constexpr (std::signed_integral<T>) {
-            std::printf("%lld\n", static_cast<long long>(value));
+            printf("%lld\n", static_cast<long long>(value));
         } else {
-            std::printf("%llu\n", static_cast<unsigned long long>(value));
+            printf("%llu\n", static_cast<unsigned long long>(value));
         }
     }
 
     /// @brief Print a floating-point value followed by a newline.
     /// @tparam T Floating-point type.
     /// @param value Floating-point value to print.
-    template <std::floating_point T> void println(T value) { std::printf("%g\n", static_cast<double>(value)); }
+    template <std::floating_point T> void println(T value) { printf("%g\n", static_cast<double>(value)); }
 
-    /// @brief Write a newline to standard output.
-    void println() { std::putchar('\n'); }
+    /// @brief Write a newline.
+    void println() { print("\n"); }
 };
 
-/// @brief Default serial stub, backed by standard output.
+/// @brief Default serial stub.
 inline HardwareSerial Serial;
-/// @brief Serial port 1 stub, backed by standard output.
+/// @brief Serial port 1 stub.
 inline HardwareSerial Serial1;
-/// @brief Serial port 2 stub, backed by standard output.
+/// @brief Serial port 2 stub.
 inline HardwareSerial Serial2;
-/// @brief Serial port 3 stub, backed by standard output.
+/// @brief Serial port 3 stub.
 inline HardwareSerial Serial3;
-/// @brief Serial port 4 stub, backed by standard output.
+/// @brief Serial port 4 stub.
 inline HardwareSerial Serial4;
-/// @brief Serial port 5 stub, backed by standard output.
+/// @brief Serial port 5 stub.
 inline HardwareSerial Serial5;
-/// @brief Serial port 6 stub, backed by standard output.
+/// @brief Serial port 6 stub.
 inline HardwareSerial Serial6;
-/// @brief Serial port 7 stub, backed by standard output.
+/// @brief Serial port 7 stub.
 inline HardwareSerial Serial7;
-/// @brief Serial port 8 stub, backed by standard output.
+/// @brief Serial port 8 stub.
 inline HardwareSerial Serial8;
