@@ -57,7 +57,7 @@ HOST_TEST_SRC_test_fltrs := $(TEST_DIR)/test_fltrs/test_main.cpp src/filters/pid
 HOST_TEST_SRC_test_controls := $(TEST_DIR)/test_controls/test_main.cpp src/controls/controller.cpp src/controls/pitch_linkage.cpp src/controls/linear_linkage.cpp src/controls/arm_gravity.cpp
 HOST_TEST_SRC_test_sensors := $(TEST_DIR)/test_sensors/test_main.cpp src/sensors/buff_encoder.cpp src/utils/system_log.cpp
 HOST_TEST_SRC_test_safety := $(TEST_DIR)/test_safety/test_main.cpp src/utils/safety_state.cpp
-HOST_TEST_SRC_test_control_loop := $(TEST_DIR)/test_control_loop/test_main.cpp $(TEST_DIR)/test_control_loop/hardware_stub.cpp \
+HOST_TEST_SRC_test_control_loop := $(TEST_DIR)/test_control_loop/test_main.cpp \
 	$(wildcard src/controls/*.cpp) $(wildcard src/filters/*.cpp) src/utils/safety_state.cpp src/utils/system_log.cpp \
 	src/utils/vector_math.cpp src/utils/wrapping.cpp
 

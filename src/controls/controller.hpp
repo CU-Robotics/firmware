@@ -44,6 +44,7 @@ float limit_grip(float output, float grip);
 #include "comms/config_data/controller.hpp"
 #include "reference_governor.hpp"
 #include "robot_state_array.hpp"
+#include "sensors/RefSystemPacketDefs.hpp"
 #include "sensors/can/can_manager.hpp"
 #include <cmath>
 #include <memory>
@@ -57,6 +58,9 @@ struct Controller {
 
     /// @brief Timer object so we can use dt in controllers
     Timer timer;
+
+    /// @brief Whether the motors are disarmed. The robot isn't being controlled then, so errors don't count
+    bool safety_mode_active = false;
 
     /// @brief Internal tracking for controller error exceedance on a single state.
     struct ErrorMonitor {
@@ -90,6 +94,10 @@ struct Controller {
     /// @param reference_array current target robot state array
     /// @param estimate_array current estimate robot state array
     virtual void validate(const RobotStateArray &reference_array, const RobotStateArray &estimate_array) {}
+
+    /// @brief Tell the controller whether the motors are disarmed. Managers call this before validate.
+    /// @param active whether safety mode is active
+    void set_safety_mode(bool active) { safety_mode_active = active; }
 
     /// @brief Resets integrators/timers
     virtual void reset() { timer.start(); }
@@ -201,6 +209,9 @@ struct XDriveController : public Controller {
     /// @brief state name for the chassis yaw axis
     const Cfg::StateName &chassis_heading_state;
 
+    /// @brief the ref system's data, for the power buffer
+    const RefData &ref_data;
+
     /// @brief error tracking for the chassis x axis
     ErrorMonitor chassis_x_error_monitor;
     /// @brief error tracking for the chassis y axis
@@ -214,13 +225,15 @@ struct XDriveController : public Controller {
     /// @param can reference to the CAN manager to get motor objects so we can write directly to motors
     /// @param available_motors list of motor names that are available to be used; this is to prevent multiple
     /// controllers from trying to control the same motor
+    /// @param ref_data the ref system's data, to read the power buffer from. Must outlive this object
     XDriveController(const Cfg::Controller &controller_config, CANManager &can,
-                     std::vector<Cfg::MotorName> &available_motors)
+                     std::vector<Cfg::MotorName> &available_motors, const RefData &ref_data)
         : Controller(controller_config),
           chassis_x_state{controller_config.get_state_name_by_generic_use(Cfg::GenericControllerStateUse::ChassisX)},
           chassis_y_state(controller_config.get_state_name_by_generic_use(Cfg::GenericControllerStateUse::ChassisY)),
           chassis_heading_state(
-              controller_config.get_state_name_by_generic_use(Cfg::GenericControllerStateUse::ChassisHeading)) {
+              controller_config.get_state_name_by_generic_use(Cfg::GenericControllerStateUse::ChassisHeading)),
+          ref_data(ref_data) {
 
         xy_position_controller =
             controller_config.get_sub_controller_by_type(Cfg::SubControllerType::XYPositionController);

@@ -9,6 +9,7 @@
 #include "controls/robot_state_array.hpp"
 #include "sensors/can/can_manager.hpp"
 #include "sensors/sensor_manager.hpp"
+#include "utils/safety_state.hpp"
 
 /// @brief Fraction of a ball past which hold_feeder_position rounds the manual feed target up
 constexpr float FEED_ROUND_UP_FRACTION = 0.2f;
@@ -47,8 +48,9 @@ struct SafetyInputs {
 void apply_fast_mode(RobotStateArray &targets, float chassis_heading, bool &engaged);
 
 /// @brief The robot's control loop: from sensors and targets to motor commands and whether they may be sent.
-/// @note This touches no hardware beyond the managers it is given, so a simulation can run it as the robot does. Each
-/// loop: set the targets, then call update_estimates, update_controls and check_safety, in that order.
+/// @note This touches no hardware beyond the managers it is given and keeps nothing in globals, so a simulation can run
+/// it as the robot does, and several robots at once. Each loop: set the targets, then call update_estimates,
+/// update_controls and check_safety, in that order.
 class ControlLoop {
   public:
     /// @brief Create the state arrays and the governor
@@ -62,7 +64,9 @@ class ControlLoop {
     /// @param config Robot config. Must outlive this object
     /// @param sensor_manager Initialized sensors for the estimators to read
     /// @param can_manager Initialized motors to read and command. Must outlive this object
-    void init(const Cfg::RobotConfig &config, SensorManager &sensor_manager, CANManager &can_manager);
+    /// @param ref_data The ref system's data, read every loop. Must outlive this object
+    void init(const Cfg::RobotConfig &config, SensorManager &sensor_manager, CANManager &can_manager,
+              const RefData &ref_data);
 
     /// @brief Take every target from Hive
     /// @param states Target states as they arrive in a packet
@@ -87,6 +91,10 @@ class ControlLoop {
     /// @brief Whether the last check_safety armed the motors
     /// @return true if the motors are armed
     bool motors_armed() const { return m_motors_armed; }
+
+    /// @brief Get what the last check_safety found
+    /// @return The safety state, for its reasons
+    const SafetyState &safety() const { return m_safety_state; }
 
     /// @brief Get the target states, to read or to set
     /// @return The target state array
@@ -131,6 +139,9 @@ class ControlLoop {
     RobotStateArray m_references;
     /// @brief Ungoverned target states
     RobotStateArray m_targets;
+
+    /// @brief What keeps the motors disarmed, if anything
+    SafetyState m_safety_state;
 
     /// @brief Motors to zero while disarmed. Set by init
     CANManager *m_can = nullptr;

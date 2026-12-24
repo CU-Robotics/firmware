@@ -111,4 +111,9 @@ class SystemLogger : public Print {
 };
 
 // Declare a global instance so you can use it everywhere, just like 'Serial'
+#ifdef FW_SIMULATION
+// a simulation runs several robots at once, on as many threads
+extern thread_local SystemLogger SystemLog;
+#else
 extern SystemLogger SystemLog;
+#endif

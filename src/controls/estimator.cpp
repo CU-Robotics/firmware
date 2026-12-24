@@ -2,7 +2,6 @@
 #include <limits>
 
 #include "estimator.hpp"
-#include "sensors/RefSystem.hpp"
 #include "utils/system_log.hpp"
 #include "utils/vector_math.hpp"
 #include "utils/wrapping.hpp"
@@ -125,10 +124,10 @@ GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estim
         safety::errorSeverity::Critical,
         "GimbalAndChassisEstimator: a gimbal pitch state or an IMU on the pitch needs a pitch encoder");
 
-    printf("State names: chassis x: %lu, chassis y: %lu, chassis heading: %lu, yaw: %lu, pitch: %lu\n",
-           static_cast<uint32_t>(chassis_x_state), static_cast<uint32_t>(chassis_y_state),
-           static_cast<uint32_t>(chassis_heading_state), static_cast<uint32_t>(yaw_state),
-           static_cast<uint32_t>(pitch_state));
+    Serial.printf("State names: chassis x: %lu, chassis y: %lu, chassis heading: %lu, yaw: %lu, pitch: %lu\n",
+                  static_cast<uint32_t>(chassis_x_state), static_cast<uint32_t>(chassis_y_state),
+                  static_cast<uint32_t>(chassis_heading_state), static_cast<uint32_t>(yaw_state),
+                  static_cast<uint32_t>(pitch_state));
 
     Serial.println("Initializing Gimbal and Chassis Estimator");
     chassis_1 = can.get_motor_by_name(
@@ -428,9 +427,10 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
 }
 
 FlywheelEstimator::FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
-                                     CANManager &can, std::vector<Cfg::StateName> available_states)
-    : ball_exit_velocity(get_state_name_by_generic_use(Cfg::GenericEstimatorStateUse::ShooterBallVelocity,
-                                                       estimator_config, available_states)) {
+                                     CANManager &can, std::vector<Cfg::StateName> available_states,
+                                     const RefData &ref_data)
+    : ref_data(ref_data), ball_exit_velocity(get_state_name_by_generic_use(
+                              Cfg::GenericEstimatorStateUse::ShooterBallVelocity, estimator_config, available_states)) {
 
     flywheel_motor_left = can.get_motor_by_name(
         estimator_config.get_motor_name_by_generic_use(Cfg::GenericEstimatorMotorUse::FlywheelLeft));
@@ -452,7 +452,7 @@ void FlywheelEstimator::step_states(RobotStateArray &updated_state_array, const 
     linear_velocity = angular_velocity_avg * flywheel_radius; // m/s
 
     // ball speed measured by the speed monitor module
-    projectile_speed_ref = ref.ref_data.launching_status.initial_speed;
+    projectile_speed_ref = ref_data.launching_status.initial_speed;
 
     // weighted average
     updated_state_array[ball_exit_velocity].set_velocity_no_bound((projectile_speed_ref * ref_estimate_weight) +

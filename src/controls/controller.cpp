@@ -33,11 +33,9 @@ float limit_grip(float output, float grip) {
 
 // Host tests compile the same calculations without the hardware controllers.
 #include "arm_gravity.hpp"
-#include "sensors/RefSystem.hpp"
 #include "sensors/can/SDC104.hpp"
 #include "sensors/can/SteadywinGIM.hpp"
 #include "sensors/can/motor.hpp"
-#include "utils/safety_state.hpp"
 #include "utils/system_log.hpp"
 
 namespace {
@@ -116,7 +114,7 @@ float normalize_wrapped_error(float error, const Cfg::State &config) {
 void Controller::checkControllerError(const char *controller_name, const char *state_name, const State &reference_state,
                                       const State &estimate_state, ErrorMonitor &monitor) {
     // Skip error checking if in safety mode (robot is not actively controlled)
-    if (safety_state.is_safety_mode_active()) {
+    if (safety_mode_active) {
         // Reset monitor to clean slate when safety mode is active
         monitor.exceeding = false;
         monitor.exceed_start_us = 0;
@@ -243,7 +241,7 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
 
         // Power limiting
         float power_limit_ratio = controller::compute_power_limit_ratio(
-            ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
+            ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
             power_buffer_controller.gains.power_buffer_critical_threshold);
 
         float motor_outputs[4];
@@ -306,7 +304,7 @@ void XDriveController::step(RobotStateArray &reference_array, RobotStateArray &e
         motor_velocity = controller::xdrive_mix(output[0], output[1], output[2], chassis_heading);
         // Power limiting
         float power_limit_ratio = controller::compute_power_limit_ratio(
-            ref.ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
+            ref_data.robot_power_heat.buffer_energy, power_buffer_controller.gains.power_buffer_threshold,
             power_buffer_controller.gains.power_buffer_critical_threshold);
 
         float motor_outputs[4];
