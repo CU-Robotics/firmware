@@ -46,6 +46,10 @@ class FlexCanBusses {
     /// @brief Default constructor. FlexCAN moment for forcing the definition to be in the cpp
     FlexCanBusses();
 
+    /// @brief Destructor. In the cpp for the same reason as the constructor: FlexCAN_T4 keeps its bus pointers per
+    /// source file, so if another file emits its own copy of the driver, its interrupt handlers do nothing
+    ~FlexCanBusses();
+
     /// @brief Deleted copy and assignment constructors. This class should only ever have one instance
     /// @param copy The FlexCanBusses object to copy
     FlexCanBusses(const FlexCanBusses &copy) = delete;

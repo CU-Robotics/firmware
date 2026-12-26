@@ -2,3 +2,5 @@
 
 // FlexCAN_T4 moment
 FlexCanBusses::FlexCanBusses() {}
+
+FlexCanBusses::~FlexCanBusses() {}
