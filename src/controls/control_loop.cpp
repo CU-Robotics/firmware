@@ -3,7 +3,6 @@
 #include <Arduino.h>
 #include <cmath>
 
-#include "utils/safety_state.hpp"
 #include "utils/system_log.hpp"
 
 ControlLoop::ControlLoop(const std::vector<Cfg::State> &state_configs)
@@ -17,13 +16,14 @@ ControlLoop::ControlLoop(const std::vector<Cfg::State> &state_configs)
     }
 }
 
-void ControlLoop::init(const Cfg::RobotConfig &config, SensorManager &sensor_manager, CANManager &can_manager) {
+void ControlLoop::init(const Cfg::RobotConfig &config, SensorManager &sensor_manager, CANManager &can_manager,
+                       const RefData &ref_data) {
     m_can = &can_manager;
-    m_estimator_manager.init(config.estimators, sensor_manager, can_manager);
+    m_estimator_manager.init(config.estimators, sensor_manager, can_manager, ref_data);
 
     // generate controller outputs based on governed references and estimated
     // state
-    m_controller_manager.init(config.controllers, can_manager, config.states);
+    m_controller_manager.init(config.controllers, can_manager, config.states, ref_data);
 }
 
 void ControlLoop::set_hive_targets(const State::Raw states[NUM_STATES]) {
@@ -64,13 +64,13 @@ void ControlLoop::update_controls(const ControlInputs &inputs) {
     m_references = m_governor.step_reference_array(m_targets);
 
     // generate motor outputs from controls
-    m_controller_manager.step(m_references, m_estimates, m_targets);
+    m_controller_manager.step(m_references, m_estimates, m_targets, m_safety_state.is_safety_mode_active());
 }
 
 bool ControlLoop::check_safety(const SafetyInputs &inputs) {
-    safety_state.evaluate(inputs.pre_flight_flags, inputs.transmitter_safety, inputs.configured, inputs.slow_loop,
-                          inputs.gimbal_power);
-    m_motors_armed = safety_state.motors_armed();
+    m_safety_state.evaluate(inputs.pre_flight_flags, inputs.transmitter_safety, inputs.configured, inputs.slow_loop,
+                            inputs.gimbal_power);
+    m_motors_armed = m_safety_state.motors_armed();
 
     if (!m_motors_armed) {
         // TODO: Reset all controller integrators here

@@ -3,7 +3,6 @@
 #include <vector>
 
 #include "controls/control_loop.hpp"
-#include "utils/safety_state.hpp"
 
 // last, because it defines isnan and isinf as macros
 #include <unity.h>
@@ -27,6 +26,7 @@ struct Rig {
     Cfg::RobotConfig config{};
     CANManager can;
     SensorManager sensors;
+    RefData ref;
     std::unique_ptr<ControlLoop> loop;
 
     explicit Rig(std::vector<StateName> feeders = {StateName::Feeder}) {
@@ -38,7 +38,7 @@ struct Rig {
             config.states.push_back(make_state(name, Cfg::StateOrder::Position));
         }
         loop = std::make_unique<ControlLoop>(config.states);
-        loop->init(config, sensors, can);
+        loop->init(config, sensors, can, ref);
     }
 
     void set_estimate(StateName name, float position) {
@@ -207,7 +207,7 @@ void test_motors_are_zeroed_only_while_disarmed() {
     SafetyInputs inputs = ready();
     inputs.slow_loop = true;
     TEST_ASSERT_FALSE(rig.loop->check_safety(inputs));
-    TEST_ASSERT_EQUAL_HEX16(Reason::SLOW_LOOP, safety_state.active_reasons());
+    TEST_ASSERT_EQUAL_HEX16(Reason::SLOW_LOOP, rig.loop->safety().active_reasons());
     TEST_ASSERT_EQUAL_INT(2, rig.can.zero_calls);
 }
 
@@ -216,22 +216,22 @@ void test_each_safety_input_reaches_its_reason() {
     SafetyInputs inputs = ready();
     inputs.pre_flight_flags = Reason::FAST_MODE;
     rig.loop->check_safety(inputs);
-    TEST_ASSERT_TRUE(safety_state.active_reasons() & Reason::FAST_MODE);
+    TEST_ASSERT_TRUE(rig.loop->safety().active_reasons() & Reason::FAST_MODE);
 
     inputs = ready();
     inputs.transmitter_safety = true;
     rig.loop->check_safety(inputs);
-    TEST_ASSERT_TRUE(safety_state.active_reasons() & Reason::TRANSMITTER);
+    TEST_ASSERT_TRUE(rig.loop->safety().active_reasons() & Reason::TRANSMITTER);
 
     inputs = ready();
     inputs.configured = false;
     rig.loop->check_safety(inputs);
-    TEST_ASSERT_TRUE(safety_state.active_reasons() & Reason::NOT_CONFIGURED);
+    TEST_ASSERT_TRUE(rig.loop->safety().active_reasons() & Reason::NOT_CONFIGURED);
 
     inputs = ready();
     inputs.gimbal_power = false;
     rig.loop->check_safety(inputs);
-    TEST_ASSERT_TRUE(safety_state.active_reasons() & Reason::GIMBAL_POWER_OFF);
+    TEST_ASSERT_TRUE(rig.loop->safety().active_reasons() & Reason::GIMBAL_POWER_OFF);
 }
 
 // Fast mode
