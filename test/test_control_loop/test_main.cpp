@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "controls/control_loop.hpp"
+#include "fake_can_bus.hpp"
 
 // last, because it defines isnan and isinf as macros
 #include <unity.h>
@@ -21,11 +22,19 @@ Cfg::State make_state(StateName name, Cfg::StateOrder governor_type) {
     return state;
 }
 
-// A control loop with no estimators or controllers: estimates only change through override_estimates.
+// The robot in these tests has no sensors.
+struct NoSensors : SensorSources {
+    std::shared_ptr<EncoderSource> get_encoder(Cfg::SensorName) override { return nullptr; }
+    std::shared_ptr<GyroSource> get_gyro(Cfg::SensorName) override { return nullptr; }
+};
+
+// A control loop with no estimators or controllers: estimates only change through override_estimates. It has one motor,
+// the first C620 on bus 0.
 struct Rig {
     Cfg::RobotConfig config{};
-    CANManager can;
-    SensorManager sensors;
+    FakeCanBusses busses;
+    CANManager can{busses.all()};
+    NoSensors sensors;
     RefData ref;
     std::unique_ptr<ControlLoop> loop;
 
@@ -37,6 +46,16 @@ struct Rig {
         for (StateName name : feeders) {
             config.states.push_back(make_state(name, Cfg::StateOrder::Position));
         }
+        Cfg::Motor motor;
+        motor.motor_name = Cfg::MotorName::Chassis1;
+        motor.motor_type = Cfg::MotorType::M3508;
+        motor.motor_controller_type = Cfg::MotorControllerType::C620;
+        motor.physical_bus = 0;
+        motor.physical_id = 1;
+        config.motors = {motor};
+        can.init(config.motors);
+        busses.clear();
+
         loop = std::make_unique<ControlLoop>(config.states);
         loop->init(config, sensors, can, ref);
     }
@@ -51,6 +70,12 @@ struct Rig {
         host_fake_micros += 1000;
         loop->update_estimates();
         loop->update_controls(inputs);
+    }
+
+    // whether the last frames written command the motor to stop
+    bool motor_stopped() {
+        const CAN_message_t &command = busses[0].sent.at(busses[0].sent.size() - 2);
+        return command.id == 0x200 && command.buf[0] == 0 && command.buf[1] == 0;
     }
 
     float reference(StateName name) { return loop->references()[name].get_position(); }
@@ -194,21 +219,41 @@ void test_a_robot_without_a_feeder_runs() {
 
 void test_motors_are_zeroed_only_while_disarmed() {
     Rig rig;
+    auto motor = rig.can.get_motor_by_name(Cfg::MotorName::Chassis1);
     rig.step(hive());
+    motor->write_motor_torque(0.5f);
     TEST_ASSERT_FALSE(rig.loop->motors_armed());
     TEST_ASSERT_FALSE(rig.loop->check_safety(ready()));
-    TEST_ASSERT_EQUAL_INT(1, rig.can.zero_calls);
+    TEST_ASSERT_EQUAL_size_t(2, rig.busses[0].sent.size());
+    TEST_ASSERT_TRUE(rig.motor_stopped());
 
+    // armed, writing is left to the caller
     host_fake_micros += GIMBAL_POWER_SETTLE_US;
+    motor->write_motor_torque(0.5f);
     TEST_ASSERT_TRUE(rig.loop->check_safety(ready()));
     TEST_ASSERT_TRUE(rig.loop->motors_armed());
-    TEST_ASSERT_EQUAL_INT(1, rig.can.zero_calls);
+    TEST_ASSERT_EQUAL_size_t(2, rig.busses[0].sent.size());
+    rig.can.write();
+    TEST_ASSERT_FALSE(rig.motor_stopped());
 
     SafetyInputs inputs = ready();
     inputs.slow_loop = true;
     TEST_ASSERT_FALSE(rig.loop->check_safety(inputs));
     TEST_ASSERT_EQUAL_HEX16(Reason::SLOW_LOOP, rig.loop->safety().active_reasons());
-    TEST_ASSERT_EQUAL_INT(2, rig.can.zero_calls);
+    TEST_ASSERT_EQUAL_size_t(6, rig.busses[0].sent.size());
+    TEST_ASSERT_TRUE(rig.motor_stopped());
+}
+
+void test_robots_in_one_process_are_independent() {
+    Rig armed;
+    Rig disarmed;
+    armed.loop->check_safety(ready());
+    host_fake_micros += GIMBAL_POWER_SETTLE_US;
+    TEST_ASSERT_TRUE(armed.loop->check_safety(ready()));
+    TEST_ASSERT_FALSE(disarmed.loop->check_safety(SafetyInputs{}));
+    TEST_ASSERT_TRUE(armed.loop->motors_armed());
+    TEST_ASSERT_EQUAL_HEX16(0, armed.loop->safety().active_reasons());
+    TEST_ASSERT_TRUE(disarmed.loop->safety().active_reasons() & Reason::NOT_CONFIGURED);
 }
 
 void test_each_safety_input_reaches_its_reason() {
@@ -295,6 +340,7 @@ void setup() {
     RUN_TEST(test_lower_feeder_sets_the_manual_feed);
     RUN_TEST(test_a_robot_without_a_feeder_runs);
     RUN_TEST(test_motors_are_zeroed_only_while_disarmed);
+    RUN_TEST(test_robots_in_one_process_are_independent);
     RUN_TEST(test_each_safety_input_reaches_its_reason);
     RUN_TEST(test_fast_mode_turns_to_the_nearest_diagonal);
     RUN_TEST(test_fast_mode_engages_with_hysteresis);

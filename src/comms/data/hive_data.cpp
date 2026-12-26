@@ -2,8 +2,6 @@
 #include "comms/config_data/sensor.hpp"
 #include "comms_data.hpp"
 
-#include "comms/comms_layer.hpp" // for CommsLayer
-
 extern "C" void reset_teensy(void);
 
 namespace Comms {
