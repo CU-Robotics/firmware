@@ -7,21 +7,21 @@ EstimatorManager::EstimatorManager() {}
 EstimatorManager::~EstimatorManager() { estimators.clear(); }
 
 void EstimatorManager::init(const std::vector<Cfg::Estimator> &estimator_configurations, SensorManager &sensor_manager,
-                            CANManager &can) {
+                            CANManager &can, const RefData &ref_data) {
     available_states.clear();
     for (uint32_t i = 0; i < (uint32_t)(Cfg::StateName::StateNameCount); i++) {
         available_states.push_back(static_cast<Cfg::StateName>(i));
     }
     for (const Cfg::Estimator &estimator_config : estimator_configurations) {
         Serial.printf("Initializing estimator %u\n", static_cast<uint32_t>(estimator_config.estimator_type));
-        init_estimator(estimator_config, sensor_manager, can);
+        init_estimator(estimator_config, sensor_manager, can, ref_data);
     }
 
     Serial.println("Estimator Manager initialized!");
 }
 
 void EstimatorManager::init_estimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager,
-                                      CANManager &can) {
+                                      CANManager &can, const RefData &ref_data) {
     switch (estimator_config.estimator_type) {
     case Cfg::EstimatorType::GimbalAndChassis:
         estimators.push_back(
@@ -29,7 +29,7 @@ void EstimatorManager::init_estimator(const Cfg::Estimator &estimator_config, Se
         break;
     case Cfg::EstimatorType::FlywheelVelocity:
         estimators.push_back(
-            std::make_unique<FlywheelEstimator>(estimator_config, sensor_manager, can, available_states));
+            std::make_unique<FlywheelEstimator>(estimator_config, sensor_manager, can, available_states, ref_data));
         break;
     case Cfg::EstimatorType::FeederPosition:
         estimators.push_back(

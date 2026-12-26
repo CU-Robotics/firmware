@@ -39,7 +39,7 @@ void HelloRobot::init() {
     // Begin cycle of reading sensor data
     sensor_manager.request_read();
 
-    control_loop->init(config, sensor_manager, can);
+    control_loop->init(config, sensor_manager, can, ref.ref_data);
 
     hive_state_array_offset.emplace(config.states); // Hive offset state
 
@@ -182,7 +182,7 @@ void HelloRobot::check_safety() {
     float loop_dt = 0.0f;
     bool is_slow_loop = check_slow_loop(loop_dt);
 
-    uint16_t previous_reasons = safety_state.active_reasons();
+    uint16_t previous_reasons = control_loop->safety().active_reasons();
 
     SafetyInputs inputs;
     inputs.pre_flight_flags = transmitter_manager.pre_flight_check();
@@ -196,7 +196,7 @@ void HelloRobot::check_safety() {
         can.write();
     }
 
-    uint16_t reasons = safety_state.active_reasons();
+    uint16_t reasons = control_loop->safety().active_reasons();
     if (is_slow_loop) {
         SystemLog.error(Subsystem::GENERAL, "Slow loop with dt: %f, consecutive slow loops: %d\n", loop_dt,
                         consecutive_slow_loops);

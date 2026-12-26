@@ -68,6 +68,3 @@ class SafetyState {
     /// @brief Tracks how long gimbal power has been active
     Timer m_gimbal_power_timer;
 };
-
-// Declare a global instance so you can use it everywhere, just like 'SystemLog'
-extern SafetyState safety_state;

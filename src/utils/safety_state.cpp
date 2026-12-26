@@ -1,7 +1,5 @@
 #include "utils/safety_state.hpp"
 
-SafetyState safety_state;
-
 uint16_t SafetyState::evaluate(uint16_t pre_flight_flags, bool transmitter_safety_engaged, bool is_configured,
                                bool is_slow_loop, bool gimbal_power_active) {
     if (gimbal_power_active && !m_last_gimbal_power) {
