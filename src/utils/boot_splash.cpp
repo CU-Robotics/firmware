@@ -34,4 +34,3 @@ void Utils::print_logo() {
         Serial.println("\033[0m\n");
     }
 }
-

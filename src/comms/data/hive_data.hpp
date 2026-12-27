@@ -20,10 +20,12 @@ struct HiveData {
     /// @brief data for measuring 2 way latency
     TestLatencyData latency_data;
 
-    /// @brief Target state received from Hive; This is used as a reference for firmware to follow using its reference governor, state estimator and controllers.
+    /// @brief Target state received from Hive; This is used as a reference for firmware to follow using its reference
+    /// governor, state estimator and controllers.
     TargetState target_state_data;
 
-    /// @brief Override state received from Hive; This is used to override the robot state estimate on firmware with a new one.
+    /// @brief Override state received from Hive; This is used to override the robot state estimate on firmware with a
+    /// new one.
     OverrideState override_state_data;
 
     /// @brief stores any information relating to stereo hardware sync control
@@ -32,7 +34,8 @@ struct HiveData {
     /// @brief Latest status packet from Hive
     HiveStatus hive_status;
 
-    /// @brief The configuration data filled as config sections are received over comms. This should only be used after all config sections have been received.
+    /// @brief The configuration data filled as config sections are received over comms. This should only be used after
+    /// all config sections have been received.
     Cfg::RobotConfig config;
 };
 

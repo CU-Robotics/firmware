@@ -3,11 +3,11 @@
 SDManager::SDManager() {
     if (!SDinternal.begin()) {
         Serial.println("SD_ERROR::SDManager card initialization failed");
-        // TODO: perhaps there should be a better error handler here?? 
+        // TODO: perhaps there should be a better error handler here??
     }
 }
 
-int SDManager::open(const char* filepath, int setting) {
+int SDManager::open(const char *filepath, int setting) {
     // check if exists
     if (!exists(filepath)) {
         Serial.print("SD_NOTICE::filepath ");
@@ -15,21 +15,20 @@ int SDManager::open(const char* filepath, int setting) {
         Serial.println(" does not exist or contains no file");
         return -1;
     }
-    if (file) file.close();
+    if (file)
+        file.close();
     file = SDinternal.open(filepath, setting);
     return 0;
 }
 
-int SDManager::open(const char* filepath) {
-    return open(filepath, FILE_WRITE_APPEND);
-}
+int SDManager::open(const char *filepath) { return open(filepath, FILE_WRITE_APPEND); }
 
 void SDManager::close() {
     file.close();
     return;
 }
 
-int SDManager::touch(const char* filename) {
+int SDManager::touch(const char *filename) {
     if (SDinternal.exists(filename)) {
         Serial.print("SD_NOTICE::file located at ");
         Serial.print(filename);
@@ -45,7 +44,7 @@ int SDManager::touch(const char* filename) {
     return 0;
 }
 
-int SDManager::mkdir(const char* dirname) {
+int SDManager::mkdir(const char *dirname) {
     if (!SDinternal.mkdir(dirname)) {
         Serial.print("SD_NOTICE::directory ");
         Serial.print(dirname);
@@ -55,14 +54,13 @@ int SDManager::mkdir(const char* dirname) {
     return 0;
 }
 
-int SDManager::rm(const char* filename) {
-    return rm(filename, 0);
-}
+int SDManager::rm(const char *filename) { return rm(filename, 0); }
 
-int SDManager::rm(const char* filename, bool r) {
+int SDManager::rm(const char *filename, bool r) {
     // check if file or directory
     File cur;
-    if (SDinternal.exists(filename)) cur = SDinternal.open(filename);
+    if (SDinternal.exists(filename))
+        cur = SDinternal.open(filename);
     else {
         Serial.print("SD_NOTICE::file at ");
         Serial.print(filename);
@@ -72,7 +70,7 @@ int SDManager::rm(const char* filename, bool r) {
 
     if (cur.isDirectory()) {
         // attempt to remove dir
-        if (!r) {     // non-recursive erase
+        if (!r) { // non-recursive erase
             if (!SDinternal.rmdir(filename)) {
                 Serial.print("SD_NOTICE::file at ");
                 Serial.print(filename);
@@ -86,7 +84,8 @@ int SDManager::rm(const char* filename, bool r) {
                 char name[SD_DIR_LENGTH];
                 memset(name, 0, SD_DIR_LENGTH);
                 memcpy(name, filename, strlen(filename));
-                if (!(filename[strlen(filename) - 1] == '/')) strcat(name, "/");
+                if (!(filename[strlen(filename) - 1] == '/'))
+                    strcat(name, "/");
                 strcat(name, tmp.name());
                 rm(name, 1);
                 tmp = cur.openNextFile();
@@ -105,7 +104,7 @@ int SDManager::rm(const char* filename, bool r) {
     return 0;
 }
 
-int SDManager::read(uint8_t* dest, unsigned int len) {
+int SDManager::read(uint8_t *dest, unsigned int len) {
     if (!file) {
         Serial.println("SD_NOTICE::file cannot be read (no file open)");
         return -1;
@@ -113,7 +112,7 @@ int SDManager::read(uint8_t* dest, unsigned int len) {
     return file.read(dest, len);
 }
 
-int SDManager::write(uint8_t* src, unsigned int len) {
+int SDManager::write(uint8_t *src, unsigned int len) {
     if (!file) {
         Serial.println("SD_NOTICE::file cannot be written to (no file open)");
         return -1;
@@ -134,23 +133,23 @@ int SDManager::lseek(int offset, int whence) {
         flag = file.seek(file.size() + offset);
         break;
     }
-    if (flag) return file.position();
-    else return -1;
+    if (flag)
+        return file.position();
+    else
+        return -1;
 }
 
-bool SDManager::exists(const char* filepath) {
-    // check whether the sd card is actually there, and if it previously wasn't but is now (ie it got inserted after upload), re-initialize the card
-    // this is a SD.h internal function and is badly named. oh well
+bool SDManager::exists(const char *filepath) {
+    // check whether the sd card is actually there, and if it previously wasn't but is now (ie it got inserted after
+    // upload), re-initialize the card this is a SD.h internal function and is badly named. oh well
     SDinternal.mediaPresent();
-    
+
     return SDinternal.exists(filepath);
 }
 
-void SDManager::enumerate_files(const char* root, bool r) {
-    enumerate_files(root, r, 0);
-}
+void SDManager::enumerate_files(const char *root, bool r) { enumerate_files(root, r, 0); }
 
-void SDManager::enumerate_files(const char* root, bool r, int tabs) {
+void SDManager::enumerate_files(const char *root, bool r, int tabs) {
     // check current
 
     if (!exists(root)) {
@@ -175,20 +174,22 @@ void SDManager::enumerate_files(const char* root, bool r, int tabs) {
         return;
     }
 
-    Serial.println(" (dir)");   // label directory
+    Serial.println(" (dir)"); // label directory
 
     // if not recursive, then exit
-    if ((!r) && tabs > 0) return;
+    if ((!r) && tabs > 0)
+        return;
 
     // open tmp file, and loop through all contents of dir
     File tmp = dir.openNextFile();
 
     while (tmp) {
         // print current file
-        char cur_path[SD_DIR_LENGTH] = { 0 };
+        char cur_path[SD_DIR_LENGTH] = {0};
         memset(cur_path, 0, SD_DIR_LENGTH);
         memcpy(cur_path, root, strlen(root));
-        if (!(root[strlen(root) - 1] == '/')) strcat(cur_path, "/");
+        if (!(root[strlen(root) - 1] == '/'))
+            strcat(cur_path, "/");
         strcat(cur_path, tmp.name());
 
         enumerate_files(cur_path, r, tabs + 1);

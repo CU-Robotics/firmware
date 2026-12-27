@@ -6,11 +6,18 @@
 
 /// @brief Structure to send stereo cam trigger data to comms.
 struct StereoCamTriggerData : Comms::CommsData {
-    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the StereoCamTriggerData struct.
-    StereoCamTriggerData() : CommsData(Comms::TypeLabel::StereoCamTriggerData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(StereoCamTriggerData)) {}
-    /// @brief Constructor that initializes the CommsData with the correct type label, physical medium, priority, and data size for the StereoCamTriggerData struct, and also sets the camera trigger name.
+    /// @brief Default constructor that initializes the CommsData with the correct type label, physical medium,
+    /// priority, and data size for the StereoCamTriggerData struct.
+    StereoCamTriggerData()
+        : CommsData(Comms::TypeLabel::StereoCamTriggerData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(StereoCamTriggerData)) {}
+    /// @brief Constructor that initializes the CommsData with the correct type label, physical medium, priority, and
+    /// data size for the StereoCamTriggerData struct, and also sets the camera trigger name.
     /// @param name The name of the camera trigger that this data corresponds to.
-    StereoCamTriggerData(Cfg::SensorName name) : CommsData(Comms::TypeLabel::StereoCamTriggerData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium, sizeof(StereoCamTriggerData)), camera_trigger_name(name) {}
+    StereoCamTriggerData(Cfg::SensorName name)
+        : CommsData(Comms::TypeLabel::StereoCamTriggerData, Comms::PhysicalMedium::Ethernet, Comms::Priority::Medium,
+                    sizeof(StereoCamTriggerData)),
+          camera_trigger_name(name) {}
     /// @brief The name of the camera trigger that this data corresponds to.
     Cfg::SensorName camera_trigger_name = Cfg::SensorName::UnsetSensorName;
     /// @brief the state of the robot at the time of stereo trigger
@@ -19,12 +26,16 @@ struct StereoCamTriggerData : Comms::CommsData {
     int frame_count = 0;
 
     /// @brief Print the stereo camera trigger data to the serial console for debugging purposes.
-    void print() const { printf("StereoCamTriggerData - camera_trigger_name: %lu\n", static_cast<unsigned long>(camera_trigger_name)); }
+    void print() const {
+        printf("StereoCamTriggerData - camera_trigger_name: %lu\n", static_cast<unsigned long>(camera_trigger_name));
+    }
 };
 
 /// @brief comms packet used to reset the frame counters on both stereo cameras
 struct StereoCameraSignalCounterSync : Comms::CommsData {
-    StereoCameraSignalCounterSync() : CommsData(Comms::TypeLabel::StereoCameraSignalCounterSync, Comms::PhysicalMedium::Ethernet, Comms::Priority::High, sizeof(StereoCameraSignalCounterSync)) {}
+    StereoCameraSignalCounterSync()
+        : CommsData(Comms::TypeLabel::StereoCameraSignalCounterSync, Comms::PhysicalMedium::Ethernet,
+                    Comms::Priority::High, sizeof(StereoCameraSignalCounterSync)) {}
     /// @brief the name of the stereo camera trigger
     Cfg::SensorName camera_trigger_name = Cfg::SensorName::UnsetSensorName;
 };

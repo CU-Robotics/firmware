@@ -1,8 +1,9 @@
+#include <Arduino.h>
 #include <unity.h>
 
 void setup();
 
-extern "C" void setUp(void) {}
+extern "C" void setUp(void) { host_fake_micros = 0; }
 extern "C" void tearDown(void) {}
 
 int main() {

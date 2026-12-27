@@ -1,17 +1,19 @@
-#pragma once 
+#pragma once
 
 #if defined(FIRMWARE)
-#include "comms/data/comms_data.hpp"            // for CommsData
+#include "comms/data/comms_data.hpp" // for CommsData
 #elif defined(HIVE)
-#include "modules/comms/data/comms_data.hpp"    // for CommsData
+#include "modules/comms/data/comms_data.hpp" // for CommsData
 #endif
 
-#include <stdint.h>                             // uintN_t
 #include "comms/config_data/sensor.hpp"
+#include <stdint.h> // uintN_t
 
 /// @brief data for a singular LiDAR packet (SI units)
 struct LidarDataPacketSI : Comms::CommsData {
-    LidarDataPacketSI() : CommsData(Comms::TypeLabel::LidarDataPacketSI, Comms::PhysicalMedium::Ethernet, Comms::Priority::High, sizeof(LidarDataPacketSI)) { }
+    LidarDataPacketSI()
+        : CommsData(Comms::TypeLabel::LidarDataPacketSI, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
+                    sizeof(LidarDataPacketSI)) {}
 
     /// @brief number of points per packet
     static constexpr uint32_t D200_POINTS_PER_PACKET = 12;
@@ -21,21 +23,22 @@ struct LidarDataPacketSI : Comms::CommsData {
 
     /// @brief speed of lidar module (rad/s)
     float lidar_speed = 0;
-  
+
     /// @brief start angle of measurements (rad)
     float start_angle = 0;
-    
+
     // I made these separate arrays because it reduced the packet size due to alignment issues
     // goes from 96 bytes for these two arrays to 60
     /// @brief distances (m)
     float distances[D200_POINTS_PER_PACKET] = {0};
 
-    /// @brief intensity of measurement. units are ambiguous (not documented), but in general "the higher the intensity, the larger the signal strength value"
+    /// @brief intensity of measurement. units are ambiguous (not documented), but in general "the higher the intensity,
+    /// the larger the signal strength value"
     uint8_t intensities[D200_POINTS_PER_PACKET] = {0};
-    
+
     /// @brief end angle of measurements (rad)
     float end_angle = 0;
-  
+
     /// @brief timestamp of measurements, from the lidar, calibrated (s)
     float timestamp = 0;
 
@@ -58,8 +61,10 @@ struct LidarDataPacketSI : Comms::CommsData {
 
     /// @brief print the lidar data packet details
     void print() const {
-        printf("LidarDataPacketSI - lidar_name: %lu, lidar_speed: %f, start_angle: %f, end_angle: %f, timestamp: %f, sample_time: %f, yaw: %f, yaw_velocity: %f\n", 
-            static_cast<uint32_t>(lidar_name), lidar_speed, start_angle, end_angle, timestamp, sample_time, yaw, yaw_velocity);
+        printf("LidarDataPacketSI - lidar_name: %lu, lidar_speed: %f, start_angle: %f, end_angle: %f, timestamp: %f, "
+               "sample_time: %f, yaw: %f, yaw_velocity: %f\n",
+               static_cast<uint32_t>(lidar_name), lidar_speed, start_angle, end_angle, timestamp, sample_time, yaw,
+               yaw_velocity);
         for (uint32_t i = 0; i < D200_POINTS_PER_PACKET; i++) {
             printf("Point %ld - distance: %f m, intensity: %u\n", i, distances[i], intensities[i]);
         }

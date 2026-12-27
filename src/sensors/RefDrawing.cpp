@@ -38,7 +38,9 @@ static uint8_t copy_client_text(uint8_t *destination, const char *text, uint8_t 
     return length;
 }
 
-static ClientGraphic make_client_graphic(const char *name, ClientGraphicType type, uint16_t start_x, uint16_t start_y, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation) {
+static ClientGraphic make_client_graphic(const char *name, ClientGraphicType type, uint16_t start_x, uint16_t start_y,
+                                         uint16_t width, uint8_t layer, ClientGraphicColor color,
+                                         ClientGraphicOperation operation) {
     ClientGraphic graphic;
     copy_graphic_name(graphic.name, name);
     graphic.operation = operation;
@@ -91,7 +93,8 @@ bool RefDrawing::delete_layer(uint8_t layer, uint16_t receiver_id) {
         static_cast<uint8_t>(ClientLayerDeleteOperation::DELETE_LAYER),
         layer,
     };
-    return ref_system.write_robot_interaction(RobotInteraction::DELETE_CLIENT_LAYER, payload, sizeof(payload), receiver_id);
+    return ref_system.write_robot_interaction(RobotInteraction::DELETE_CLIENT_LAYER, payload, sizeof(payload),
+                                              receiver_id);
 }
 
 bool RefDrawing::delete_all_layers(uint16_t receiver_id) {
@@ -99,10 +102,13 @@ bool RefDrawing::delete_all_layers(uint16_t receiver_id) {
         static_cast<uint8_t>(ClientLayerDeleteOperation::DELETE_ALL),
         0,
     };
-    return ref_system.write_robot_interaction(RobotInteraction::DELETE_CLIENT_LAYER, payload, sizeof(payload), receiver_id);
+    return ref_system.write_robot_interaction(RobotInteraction::DELETE_CLIENT_LAYER, payload, sizeof(payload),
+                                              receiver_id);
 }
 
-bool RefDrawing::draw_graphic(const ClientGraphic &graphic, uint16_t receiver_id) { return draw_graphics(&graphic, 1, receiver_id); }
+bool RefDrawing::draw_graphic(const ClientGraphic &graphic, uint16_t receiver_id) {
+    return draw_graphics(&graphic, 1, receiver_id);
+}
 
 bool RefDrawing::draw_graphics(const ClientGraphic *graphics, uint8_t graphic_count, uint16_t receiver_id) {
     if (graphics == nullptr) {
@@ -138,35 +144,50 @@ bool RefDrawing::draw_graphics(const ClientGraphic *graphics, uint8_t graphic_co
     return ref_system.write_robot_interaction(content_id, payload, payload_length, receiver_id);
 }
 
-bool RefDrawing::draw_line(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::LINE, start_x, start_y, width, layer, color, operation);
+bool RefDrawing::draw_line(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y,
+                           uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation,
+                           uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::LINE, start_x, start_y, width, layer, color, operation);
     graphic.details_d = end_x;
     graphic.details_e = end_y;
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_rectangle(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::RECTANGLE, start_x, start_y, width, layer, color, operation);
+bool RefDrawing::draw_rectangle(const char *name, uint16_t start_x, uint16_t start_y, uint16_t end_x, uint16_t end_y,
+                                uint16_t width, uint8_t layer, ClientGraphicColor color,
+                                ClientGraphicOperation operation, uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::RECTANGLE, start_x, start_y, width, layer, color, operation);
     graphic.details_d = end_x;
     graphic.details_e = end_y;
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_circle(const char *name, uint16_t center_x, uint16_t center_y, uint16_t radius, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::CIRCLE, center_x, center_y, width, layer, color, operation);
+bool RefDrawing::draw_circle(const char *name, uint16_t center_x, uint16_t center_y, uint16_t radius, uint16_t width,
+                             uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation,
+                             uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::CIRCLE, center_x, center_y, width, layer, color, operation);
     graphic.details_c = radius;
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_ellipse(const char *name, uint16_t center_x, uint16_t center_y, uint16_t x_semi_axis, uint16_t y_semi_axis, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::ELLIPSE, center_x, center_y, width, layer, color, operation);
+bool RefDrawing::draw_ellipse(const char *name, uint16_t center_x, uint16_t center_y, uint16_t x_semi_axis,
+                              uint16_t y_semi_axis, uint16_t width, uint8_t layer, ClientGraphicColor color,
+                              ClientGraphicOperation operation, uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::ELLIPSE, center_x, center_y, width, layer, color, operation);
     graphic.details_d = x_semi_axis;
     graphic.details_e = y_semi_axis;
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_arc(const char *name, uint16_t center_x, uint16_t center_y, uint16_t start_angle, uint16_t end_angle, uint16_t x_semi_axis, uint16_t y_semi_axis, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::ARC, center_x, center_y, width, layer, color, operation);
+bool RefDrawing::draw_arc(const char *name, uint16_t center_x, uint16_t center_y, uint16_t start_angle,
+                          uint16_t end_angle, uint16_t x_semi_axis, uint16_t y_semi_axis, uint16_t width, uint8_t layer,
+                          ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::ARC, center_x, center_y, width, layer, color, operation);
     graphic.details_a = start_angle;
     graphic.details_b = end_angle;
     graphic.details_d = x_semi_axis;
@@ -174,27 +195,37 @@ bool RefDrawing::draw_arc(const char *name, uint16_t center_x, uint16_t center_y
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_integer(const char *name, int32_t value, uint16_t start_x, uint16_t start_y, uint16_t font_size, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::INTEGER, start_x, start_y, width, layer, color, operation);
+bool RefDrawing::draw_integer(const char *name, int32_t value, uint16_t start_x, uint16_t start_y, uint16_t font_size,
+                              uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation,
+                              uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::INTEGER, start_x, start_y, width, layer, color, operation);
     graphic.details_a = font_size;
     set_client_graphic_value(graphic, value);
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_float(const char *name, int32_t value_milli, uint16_t start_x, uint16_t start_y, uint16_t font_size, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::FLOAT, start_x, start_y, width, layer, color, operation);
+bool RefDrawing::draw_float(const char *name, int32_t value_milli, uint16_t start_x, uint16_t start_y,
+                            uint16_t font_size, uint16_t width, uint8_t layer, ClientGraphicColor color,
+                            ClientGraphicOperation operation, uint16_t receiver_id) {
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::FLOAT, start_x, start_y, width, layer, color, operation);
     graphic.details_a = font_size;
     set_client_graphic_value(graphic, value_milli);
     return draw_graphic(graphic, receiver_id);
 }
 
-bool RefDrawing::draw_character(const char *name, const char *text, uint16_t start_x, uint16_t start_y, uint16_t font_size, uint16_t width, uint8_t layer, ClientGraphicColor color, ClientGraphicOperation operation, uint16_t receiver_id) {
+bool RefDrawing::draw_character(const char *name, const char *text, uint16_t start_x, uint16_t start_y,
+                                uint16_t font_size, uint16_t width, uint8_t layer, ClientGraphicColor color,
+                                ClientGraphicOperation operation, uint16_t receiver_id) {
     uint8_t payload[ClientGraphic::packet_size + CLIENT_CHARACTER_DATA_SIZE] = {0};
 
-    ClientGraphic graphic = make_client_graphic(name, ClientGraphicType::CHARACTER, start_x, start_y, width, layer, color, operation);
+    ClientGraphic graphic =
+        make_client_graphic(name, ClientGraphicType::CHARACTER, start_x, start_y, width, layer, color, operation);
     graphic.details_a = font_size;
     graphic.details_b = copy_client_text(payload + ClientGraphic::packet_size, text, CLIENT_CHARACTER_DATA_SIZE);
     pack_client_graphic(graphic, payload);
 
-    return ref_system.write_robot_interaction(RobotInteraction::DRAW_CLIENT_CHARACTER, payload, sizeof(payload), receiver_id);
+    return ref_system.write_robot_interaction(RobotInteraction::DRAW_CLIENT_CHARACTER, payload, sizeof(payload),
+                                              receiver_id);
 }

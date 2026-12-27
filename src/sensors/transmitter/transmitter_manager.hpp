@@ -5,17 +5,19 @@
 #include <memory>
 /// @brief Manage the configured transmitter
 class TransmitterManager {
-public:
+  public:
     /// @brief Default constructor
     TransmitterManager() {};
     /// @brief Default destructor
     ~TransmitterManager() {};
-    /// @brief Initializes the transmitter manager by creating a new transmitter object based on the provided configuration.
-    /// @param transmitter_config The configuration for the transmitter, including its type and any specific configuration data for that type.
-    void init(const Cfg::Transmitter& transmitter_config);
+    /// @brief Initializes the transmitter manager by creating a new transmitter object based on the provided
+    /// configuration.
+    /// @param transmitter_config The configuration for the transmitter, including its type and any specific
+    /// configuration data for that type.
+    void init(const Cfg::Transmitter &transmitter_config);
     /// @brief Reads data from the transmitter
     void read();
-	/// @brief Prints the formatted live dashboard of the active transmitter
+    /// @brief Prints the formatted live dashboard of the active transmitter
     void print_live_data();
     /// @brief Sends data from the transmitter to comms
     void send_to_comms();
@@ -33,14 +35,15 @@ public:
     bool mode_changed();
     /// @brief Whether fast mode is active.
     /// @return true if fast mode is active, false otherwise
-	bool is_fast_mode_active();
-    
+    bool is_fast_mode_active();
+    /// @copydoc Transmitter::pre_flight_check
+    uint16_t pre_flight_check();
     /// @copydoc Transmitter::manual_controls
-    void manual_controls(const RobotStateArray &estimated_state_array, RobotStateArray &target_state_array, bool not_safety_mode, float &feed, float &last_feed);
-    
-private:
-    /// @brief pointer to the transmitter object. This is allocated and assigned upin initialization based on the provided configuration.
+    void manual_controls(const RobotStateArray &estimated_state_array, RobotStateArray &target_state_array,
+                         bool not_safety_mode, float &feed, float &last_feed);
+
+  private:
+    /// @brief pointer to the transmitter object. This is allocated and assigned upin initialization based on the
+    /// provided configuration.
     std::unique_ptr<Transmitter> transmitter;
-
-
 };

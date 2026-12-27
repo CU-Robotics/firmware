@@ -1,15 +1,13 @@
-#include <Arduino.h>
 #include "hid_comms.hpp"
+#include <Arduino.h>
 
 namespace Comms {
 
 HIDComms::HIDComms() {}
 
-void HIDComms::init() { 
-    Serial.println("HIDComms: Starting HID layer"); 
-}
+void HIDComms::init() { Serial.println("HIDComms: Starting HID layer"); }
 
-bool HIDComms::recv_packet(HIDPacket& incoming_packet) {
+bool HIDComms::recv_packet(HIDPacket &incoming_packet) {
     // attempt to read a full packet
     // this has no timeout
     int bytes_read = usb_rawhid_recv(incoming_packet.data_start(), 0);
@@ -30,15 +28,15 @@ bool HIDComms::recv_packet(HIDPacket& incoming_packet) {
     }
 }
 
-bool HIDComms::send_packet(HIDPacket& outgoing_packet) {
+bool HIDComms::send_packet(HIDPacket &outgoing_packet) {
     // check if the last packet was received
     if (!m_received_last) {
         return false;
     }
-    
+
     // reset the received last flag
     m_received_last = false;
-    
+
     // verify that the first byte is set to something (0xff)
     // prevents a weird comms issue where the whole packet is shifted left by one byte if the first byte is not ever set
     outgoing_packet.header.SOF = 0xff;
@@ -65,13 +63,9 @@ bool HIDComms::send_packet(HIDPacket& outgoing_packet) {
     return true;
 }
 
-bool HIDComms::is_connected() const {
-    return true;
-}
+bool HIDComms::is_connected() const { return true; }
 
-bool HIDComms::is_initialized() const {
-    return true;
-}
+bool HIDComms::is_initialized() const { return true; }
 
 void HIDComms::print_outgoing() {
     Serial.println("HIDComms: Outgoing packet:");
@@ -89,4 +83,4 @@ void HIDComms::print_incoming() {
     Serial.println();
 }
 
-}  // namespace Comms
+} // namespace Comms
