@@ -1,12 +1,12 @@
 #pragma once
 
-#include <Arduino.h>
 #include <Adafruit_NeoPixel.h>
+#include <Arduino.h>
 #include <vector>
 
 /// @brief WS2812 strip driver
 class NeoPixel {
-public:
+  public:
     /// @brief Constructor. Call begin() before use.
     /// @param pin Data pin
     /// @param numPixels Pixel count
@@ -46,7 +46,7 @@ public:
     /// @brief Turn all pixels off
     void off();
 
-private:
+  private:
     /// @brief Global brightness, 0-255
     static constexpr uint8_t BRIGHTNESS = 32;
 

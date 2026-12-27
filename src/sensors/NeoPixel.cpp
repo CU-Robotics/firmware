@@ -48,6 +48,4 @@ void NeoPixel::set_solid(uint8_t red, uint8_t green, uint8_t blue) {
     show();
 }
 
-void NeoPixel::off() {
-    set_solid(0, 0, 0);
-}
+void NeoPixel::off() { set_solid(0, 0, 0); }

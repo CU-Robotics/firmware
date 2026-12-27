@@ -1,11 +1,11 @@
 #pragma once
 
-#include <stdint.h>
 #include "sensors/NeoPixel.hpp"
+#include <stdint.h>
 
 /// @brief Status strip split evenly into one segment per Slot, in order from DIN
 class StatusLights {
-public:
+  public:
     /// @brief An RGB color
     struct Color {
         /// @brief Red channel, 0-255
@@ -33,10 +33,10 @@ public:
 
     /// @brief Strip segments
     enum class Slot : uint8_t {
-        Safety = 0,     ///< Arming state
-        Hive,           ///< Hive running / configuring
-        Imu,            ///< IMU calibration
-        Localization,   ///< Localization
+        Safety = 0,   ///< Arming state
+        Hive,         ///< Hive running / configuring
+        Imu,          ///< IMU calibration
+        Localization, ///< Localization
         Count
     };
 
@@ -64,7 +64,7 @@ public:
     /// @brief Send staged colors
     void show() { strip_.show(); }
 
-private:
+  private:
     /// @brief Underlying strip
     NeoPixel strip_;
 };

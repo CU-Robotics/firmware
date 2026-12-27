@@ -35,8 +35,8 @@ class CommsLayer {
     int run();
     /// @brief Phases reported by configure()
     enum class ConfigPhase {
-        WaitingForHive,     ///< No config start packet yet
-        ReceivingConfig,    ///< Receiving config sections
+        WaitingForHive,  ///< No config start packet yet
+        ReceivingConfig, ///< Receiving config sections
     };
 
     /// @brief Requests the configuration data from the Hive and waits until it is fully received before returning

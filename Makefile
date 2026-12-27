@@ -132,7 +132,7 @@ SIZE			= $(COMPILER_TOOLS_PATH)/arm-none-eabi-size
 GIT_SCRAPER_SRC = $(TOOLS_DIR)/git_scraper.cpp
 GIT_SCRAPER_BIN = $(BUILD_DIR)/git_scraper
 
-.PHONY: build debug release dump test test-build docs clean upload install gdb monitor kill restart help clangd git_scraper FORCE
+.PHONY: build debug release dump test test-build docs clean upload install gdb monitor kill restart help clangd format git_scraper FORCE
 
 
 build: $(TARGET_HEX)
@@ -301,12 +301,22 @@ help:
 	@echo "  restart:       restarts any running firmware"
 	@echo "  clean:         removes all build artifacts and generated files"
 	@echo "  clangd:        generates compile_commands.json for clangd"
+	@echo "  format:        formats all src/ code with clang-format"
 	@echo "  docs:          generates documentation of our src/ code using Doxygen"
 	@echo ""
 	@echo "Variables:"
 	@echo "  JOBS=N         parallel jobs (defaults to core count)"
 	@echo "  DUMP_OBJS=1    also disassemble each object file"
 	@echo "  TEST_FILTER=\"suite ...\" selects test suites (defaults to all)"
+
+
+# Format src/ in place using .clang-format. Goes through git so new files are
+# included but ignored ones (the generated src/git_info.h) are not.
+CLANG_FORMAT ?= clang-format
+
+format:
+	@command -v $(CLANG_FORMAT) >/dev/null || { echo "clang-format not found, install it with 'brew install clang-format' or 'apt install clang-format'"; exit 1; }
+	@git ls-files -z --cached --others --exclude-standard -- 'src/*.cpp' 'src/*.hpp' 'src/*.c' 'src/*.h' | xargs -0 $(CLANG_FORMAT) -i
 
 
 # Generate compile_commands.json from the Makefile's flags and source lists.
