@@ -2,7 +2,7 @@
 #include "comms/config_data/sensor.hpp"
 #include "comms_data.hpp"
 
-#include "comms/comms_layer.hpp" // for CommsLayer
+#include <Arduino.h> // for Serial, delay
 
 extern "C" void reset_teensy(void);
 
@@ -10,6 +10,14 @@ namespace Comms {
 
 void HiveData::set_data(CommsData *data) {
     // Serial.printf("HiveData::set_data received type label %d\n", static_cast<uint8_t>(data->type_label));
+    // The running robot uses this config, so a late or repeated section must not change it.
+    const bool is_config_section =
+        data->type_label >= TypeLabel::ControllerConfig && data->type_label <= TypeLabel::TransmitterConfig;
+    if (is_config_section && config.is_configured()) {
+        Serial.printf("Ignoring config section type %u: already configured\n", static_cast<uint32_t>(data->type_label));
+        return;
+    }
+
     // place the data in the mega struct
     switch (data->type_label) {
     case TypeLabel::TestData: {
@@ -45,6 +53,8 @@ void HiveData::set_data(CommsData *data) {
             delay(100);
             reset_teensy();
         }
+        // Drop sections from an earlier attempt, or they would be counted twice.
+        config = Cfg::RobotConfig{};
         config.config_start = *config_start;
 
         break;
