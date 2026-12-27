@@ -1,12 +1,22 @@
 #include "hello_robot.hpp"
+#include "utils/status_lights.hpp"
 #include <wiring.h>
+
+/// @brief Status LED strip on pin 14
+static StatusLights status_lights{14, 8};
 
 #ifdef PROFILER
 Profiler prof;
 #endif
 
 void HelloRobot::init() {
+    using Slot = StatusLights::Slot;
+
+    // The strip holds its last colors through a reset, so clear it before anything that can block
+    status_lights.begin();
     crash_report();
+    status_lights.set_now(Slot::Safety, StatusLights::YELLOW);
+
     // Execute setup functions
     pinMode(LED_BUILTIN, OUTPUT);
 
@@ -15,7 +25,11 @@ void HelloRobot::init() {
     // Configure the robot from comms data, which is filled on Hive.
     Serial.println("Configuring...");
 
-    Comms::comms_layer.configure();
+    Comms::comms_layer.configure([](Comms::CommsLayer::ConfigPhase phase) {
+        bool waiting = phase == Comms::CommsLayer::ConfigPhase::WaitingForHive;
+        status_lights.set_now(Slot::Hive, waiting ? StatusLights::RED : StatusLights::YELLOW);
+    });
+    status_lights.set_now(Slot::Hive, StatusLights::GREEN);
 
     const Cfg::RobotConfig &config = Comms::comms_layer.get_hive_data().config;
 
@@ -40,8 +54,15 @@ void HelloRobot::init() {
     // must exist before sensors are initialized: the stereo cam trigger ISR reads it
     estimated_state_array_interrupt_safe = std::make_unique<RobotStateArray>(config.states);
 
-    // initialize sensors
+    // initialize sensors. The ICM gyro calibrates inside init().
+    bool has_imu = !config.icm_imus.empty();
+    if (has_imu) {
+        status_lights.set_now(Slot::Imu, StatusLights::YELLOW);
+    }
     sensor_manager.init(config, *estimated_state_array_interrupt_safe);
+    if (has_imu) {
+        status_lights.set_now(Slot::Imu, StatusLights::GREEN);
+    }
     // Begin cycle of reading sensor data
     sensor_manager.request_read();
 
@@ -88,6 +109,10 @@ void HelloRobot::run() {
         check_safety();
         prof.end("Safety");
 
+        prof.begin("Status");
+        update_status();
+        prof.end("Status");
+
         prof.begin("CLI");
         cli.process();
         prof.end("CLI");
@@ -97,6 +122,7 @@ void HelloRobot::run() {
         update_controls();
         update_comms();
         check_safety();
+        update_status();
         cli.process();
 #endif
         loop_timing();
@@ -106,6 +132,8 @@ void HelloRobot::run() {
 void HelloRobot::crash_report() {
     // over Serial in the future, we'll send this directly over comms
     if (CrashReport) {
+        status_lights.set_all(StatusLights::RED);
+        status_lights.show();
         while (1) {
             Serial.println(CrashReport);
             Serial.println("\nReflash to clear CrashReport (and also please "
@@ -267,6 +295,49 @@ bool HelloRobot::check_slow_loop(float &loop_dt) {
         reset_teensy();
     }
     return true;
+}
+
+void HelloRobot::update_status() {
+    using Slot = StatusLights::Slot;
+    uint16_t reasons = safety_state.active_reasons();
+
+    // First matching reason wins
+    StatusLights::Color safety_color = StatusLights::GREEN;
+    if (reasons & Reason::NOT_CONFIGURED) {
+        safety_color = StatusLights::YELLOW;
+    } else if (reasons & Reason::GIMBAL_POWER_OFF) {
+        safety_color = StatusLights::BLUE;
+    } else if (reasons & Reason::GIMBAL_POWER_SETTLING) {
+        safety_color = StatusLights::CYAN;
+    } else if (reasons & Reason::TRANSMITTER) {
+        safety_color = StatusLights::RED;
+    } else if (reasons & Reason::SLOW_LOOP) {
+        safety_color = StatusLights::MAGENTA;
+    } else if (reasons != Reason::NONE) {
+        // Failed pre-flight check, cleared from the transmitter
+        safety_color = StatusLights::RED;
+    }
+    status_lights.set(Slot::Safety, safety_color);
+
+    bool hive_running = Comms::comms_layer.is_ethernet_connected();
+    status_lights.set(Slot::Hive, hive_running ? StatusLights::GREEN : StatusLights::RED);
+
+    StatusLights::Color localization_color = StatusLights::OFF;
+    if (hive_running) {
+        switch (Comms::comms_layer.get_hive_data().hive_status.localization_status) {
+        case LocalizationStatus::Localized:
+            localization_color = StatusLights::GREEN;
+            break;
+        case LocalizationStatus::Lost:
+            localization_color = StatusLights::RED;
+            break;
+        case LocalizationStatus::Unavailable:
+            break;
+        }
+    }
+    status_lights.set(Slot::Localization, localization_color);
+
+    status_lights.show();
 }
 
 void HelloRobot::hold_feeder_position() {
