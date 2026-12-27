@@ -1,7 +1,6 @@
 #pragma once
 
-#include <Adafruit_NeoPixel.h>
-#include <Arduino.h>
+#include <stdint.h>
 #include <vector>
 
 /// @brief WS2812 strip driver
@@ -50,12 +49,18 @@ class NeoPixel {
     /// @brief Global brightness, 0-255
     static constexpr uint8_t BRIGHTNESS = 32;
 
-    /// @brief Adafruit driver
-    Adafruit_NeoPixel pixels_;
+    /// @brief Write every staged color to the strip. Blocks interrupts for 30 us per pixel.
+    void send();
 
-    /// @brief Staged color per pixel
+    /// @brief Data pin
+    uint8_t pin_;
+
+    /// @brief Staged color per pixel, brightness applied, packed as 0xGGRRBB (the order the strip expects)
     std::vector<uint32_t> colors_;
 
     /// @brief Whether staged colors differ from the strip
     bool dirty_ = false;
+
+    /// @brief When the last send finished, in micros()
+    uint32_t last_send_us_ = 0;
 };
