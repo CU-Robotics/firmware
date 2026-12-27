@@ -7,14 +7,7 @@
 class StatusLights {
   public:
     /// @brief An RGB color
-    struct Color {
-        /// @brief Red channel, 0-255
-        uint8_t r;
-        /// @brief Green channel, 0-255
-        uint8_t g;
-        /// @brief Blue channel, 0-255
-        uint8_t b;
-    };
+    using Color = NeoPixel::Color;
 
     /// @brief All channels off
     static constexpr Color OFF = {0, 0, 0};

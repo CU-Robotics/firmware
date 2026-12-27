@@ -9,5 +9,5 @@ void StatusLights::set(Slot slot, Color color) {
     }
 
     uint16_t first = static_cast<uint16_t>(slot) * pixels_per_slot;
-    strip_.set_range(first, pixels_per_slot, color.r, color.g, color.b);
+    strip_.set_range(first, pixels_per_slot, color);
 }

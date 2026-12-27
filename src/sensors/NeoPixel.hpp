@@ -6,6 +6,16 @@
 /// @brief WS2812 strip driver
 class NeoPixel {
   public:
+    /// @brief An RGB color
+    struct Color {
+        /// @brief Red channel, 0-255
+        uint8_t r;
+        /// @brief Green channel, 0-255
+        uint8_t g;
+        /// @brief Blue channel, 0-255
+        uint8_t b;
+    };
+
     /// @brief Constructor. Call begin() before use.
     /// @param pin Data pin
     /// @param numPixels Pixel count
@@ -20,30 +30,17 @@ class NeoPixel {
 
     /// @brief Stage one pixel's color. Call show() to send.
     /// @param index Pixel index, 0 nearest DIN
-    /// @param red Red channel, 0-255
-    /// @param green Green channel, 0-255
-    /// @param blue Blue channel, 0-255
-    void set_pixel(uint16_t index, uint8_t red, uint8_t green, uint8_t blue);
+    /// @param color The color to show
+    void set_pixel(uint16_t index, Color color);
 
     /// @brief Stage a color for a run of pixels. Call show() to send.
     /// @param first First pixel index
     /// @param count Number of pixels
-    /// @param red Red channel, 0-255
-    /// @param green Green channel, 0-255
-    /// @param blue Blue channel, 0-255
-    void set_range(uint16_t first, uint16_t count, uint8_t red, uint8_t green, uint8_t blue);
+    /// @param color The color to show
+    void set_range(uint16_t first, uint16_t count, Color color);
 
     /// @brief Send staged colors. No-op if nothing changed, since a write blocks interrupts.
     void show();
-
-    /// @brief Set and send every pixel
-    /// @param red Red channel, 0-255
-    /// @param green Green channel, 0-255
-    /// @param blue Blue channel, 0-255
-    void set_solid(uint8_t red, uint8_t green, uint8_t blue);
-
-    /// @brief Turn all pixels off
-    void off();
 
   private:
     /// @brief Global brightness, 0-255

@@ -29,24 +29,24 @@ void NeoPixel::begin() {
     dirty_ = false;
 }
 
-void NeoPixel::set_pixel(uint16_t index, uint8_t red, uint8_t green, uint8_t blue) {
+void NeoPixel::set_pixel(uint16_t index, Color color) {
     if (index >= colors_.size()) {
         return;
     }
 
     auto scale = [](uint8_t channel) -> uint32_t { return channel * BRIGHTNESS / 255; };
-    uint32_t color = scale(green) << 16 | scale(red) << 8 | scale(blue);
-    if (colors_[index] == color) {
+    uint32_t packed = scale(color.g) << 16 | scale(color.r) << 8 | scale(color.b);
+    if (colors_[index] == packed) {
         return;
     }
 
-    colors_[index] = color;
+    colors_[index] = packed;
     dirty_ = true;
 }
 
-void NeoPixel::set_range(uint16_t first, uint16_t count, uint8_t red, uint8_t green, uint8_t blue) {
+void NeoPixel::set_range(uint16_t first, uint16_t count, Color color) {
     for (uint16_t i = 0; i < count; i++) {
-        set_pixel(first + i, red, green, blue);
+        set_pixel(first + i, color);
     }
 }
 
@@ -58,13 +58,6 @@ void NeoPixel::show() {
     send();
     dirty_ = false;
 }
-
-void NeoPixel::set_solid(uint8_t red, uint8_t green, uint8_t blue) {
-    set_range(0, num_pixels(), red, green, blue);
-    show();
-}
-
-void NeoPixel::off() { set_solid(0, 0, 0); }
 
 void NeoPixel::send() {
     while (micros() - last_send_us_ < LATCH_US) {
