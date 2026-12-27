@@ -39,6 +39,9 @@ struct ConfigStart : Comms::CommsData {
                            sizeof(ConfigStart)) {}
 };
 
+/// @brief How long to wait for the next config packet before starting the config again. Hive sends one every 200 ms.
+constexpr uint32_t CONFIG_STALL_TIMEOUT_US = 2'000'000;
+
 /// @brief Mega struct that contains all of the configuration data for the robot.
 struct RobotConfig {
     /// @brief Received config start data
@@ -69,6 +72,8 @@ struct RobotConfig {
     Transmitter transmitter;
     /// @brief The number of config sections recieved so far.
     uint32_t num_sections_received = 0;
+    /// @brief When the last config packet arrived, from micros().
+    uint32_t last_packet_us = 0;
 
     /// @brief Whether this config is fully configured or not.
     /// @return true if the number of config sections received matches the number of config sections expected according
@@ -81,6 +86,14 @@ struct RobotConfig {
             // assert(false && "Received more config sections than expected");
         }
         return false;
+    }
+
+    /// @brief Whether hive stopped partway through the config, because a packet was lost or hive restarted.
+    /// @param now_us The current time from micros().
+    /// @return true if the config has started, is not complete, and no packet arrived for CONFIG_STALL_TIMEOUT_US.
+    bool is_stalled(uint32_t now_us) const {
+        return config_start.num_config_sections != 0 && !is_configured() &&
+               now_us - last_packet_us > CONFIG_STALL_TIMEOUT_US;
     }
 };
 

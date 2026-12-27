@@ -63,12 +63,32 @@ void test_start_after_configured_resets_teensy() {
     TEST_ASSERT_EQUAL_INT(1, teensy_resets);
 }
 
+void test_stalls_only_after_timeout_without_packets() {
+    auto hive = std::make_unique<Comms::HiveData>();
+    host_fake_micros = 3 * Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros())); // still waiting for a start
+
+    send_start(*hive, 3);
+    host_fake_micros += Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros()));
+    send_motors(*hive, 1);
+    host_fake_micros += Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros()));
+    host_fake_micros += 1;
+    TEST_ASSERT_TRUE(hive->config.is_stalled(micros()));
+
+    send_motors(*hive, 2);
+    host_fake_micros += 2 * Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros())); // configured
+}
+
 void setup() {
     UNITY_BEGIN();
     RUN_TEST(test_configured_after_all_sections);
     RUN_TEST(test_start_drops_sections_of_earlier_attempt);
     RUN_TEST(test_sections_after_configured_are_ignored);
     RUN_TEST(test_start_after_configured_resets_teensy);
+    RUN_TEST(test_stalls_only_after_timeout_without_packets);
     UNITY_END();
 }
 

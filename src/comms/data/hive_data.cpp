@@ -2,7 +2,7 @@
 #include "comms/config_data/sensor.hpp"
 #include "comms_data.hpp"
 
-#include <Arduino.h> // for Serial, delay
+#include <Arduino.h> // for Serial, delay, micros
 
 extern "C" void reset_teensy(void);
 
@@ -16,6 +16,9 @@ void HiveData::set_data(CommsData *data) {
     if (is_config_section && config.is_configured()) {
         Serial.printf("Ignoring config section type %u: already configured\n", static_cast<uint32_t>(data->type_label));
         return;
+    }
+    if (is_config_section) {
+        config.last_packet_us = micros();
     }
 
     // place the data in the mega struct
@@ -56,6 +59,7 @@ void HiveData::set_data(CommsData *data) {
         // Drop sections from an earlier attempt, or they would be counted twice.
         config = Cfg::RobotConfig{};
         config.config_start = *config_start;
+        config.last_packet_us = micros();
 
         break;
     }

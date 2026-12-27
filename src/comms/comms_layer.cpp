@@ -158,25 +158,28 @@ FirmwareData &CommsLayer::get_firmware_data() { return m_firmware_data; };
 void CommsLayer::set_firmware_data(FirmwareData &data) { m_firmware_data = data; };
 
 void CommsLayer::configure() {
-    int time = millis();
-    Sendable<ConfigurationStatusData> config_status_sendable;
-    while (!m_hive_data.config.config_start.num_config_sections != 0) {
-        SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
-                       millis() - time);
-        config_status_sendable.data.is_configured = 0;
-        config_status_sendable.send_to_comms();
-        run();
-        config_loop_timer.delay_micros(5000);
-    }
-    SystemLog.info(Subsystem::COMMS, "Config start packet received, expecting %d config sections\n",
-                   m_hive_data.config.config_start.num_config_sections);
+    Cfg::RobotConfig &config = m_hive_data.config;
+    const uint32_t start_time = millis();
+    while (!config.is_configured()) {
+        if (config.is_stalled(micros())) {
+            SystemLog.warn(Subsystem::COMMS, "Config stalled at %d of %d sections, waiting for a new config start\n",
+                           config.num_sections_received, config.config_start.num_config_sections);
+            config = Cfg::RobotConfig{};
+        }
 
-    while (!m_hive_data.config.is_configured()) {
-        config_status_sendable.data.ready_for_config = 1;
+        const bool started = config.config_start.num_config_sections != 0;
+        if (started) {
+            SystemLog.info(Subsystem::COMMS, "Config: received %d of %d sections\n", config.num_sections_received,
+                           config.config_start.num_config_sections);
+        } else {
+            SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
+                           millis() - start_time);
+        }
+
+        Sendable<ConfigurationStatusData> config_status_sendable;
+        config_status_sendable.data.ready_for_config = started ? 1 : 0;
         config_status_sendable.send_to_comms();
         run();
-        SystemLog.info(Subsystem::COMMS, "Config: received %d of %d sections\n",
-                       m_hive_data.config.num_sections_received, m_hive_data.config.config_start.num_config_sections);
         config_loop_timer.delay_micros(5000);
     }
 }
