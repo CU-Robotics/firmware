@@ -46,6 +46,10 @@ class StatusLights {
     /// @param color The color to show
     void set(Slot slot, Color color);
 
+    /// @brief Stage every pixel to one color. Call show() to send.
+    /// @param color The color to show
+    void set_all(Color color) { strip_.set_range(0, strip_.num_pixels(), color); }
+
     /// @brief Set a slot and send immediately
     /// @param slot The slot to set
     /// @param color The color to show

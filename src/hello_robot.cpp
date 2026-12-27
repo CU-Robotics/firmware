@@ -10,7 +10,13 @@ Profiler prof;
 #endif
 
 void HelloRobot::init() {
+    using Slot = StatusLights::Slot;
+
+    // The strip holds its last colors through a reset, so clear it before anything that can block
+    status_lights.begin();
     crash_report();
+    status_lights.set_now(Slot::Safety, StatusLights::YELLOW);
+
     // Execute setup functions
     pinMode(LED_BUILTIN, OUTPUT);
 
@@ -18,10 +24,6 @@ void HelloRobot::init() {
 
     // Configure the robot from comms data, which is filled on Hive.
     Serial.println("Configuring...");
-
-    using Slot = StatusLights::Slot;
-    status_lights.begin();
-    status_lights.set_now(Slot::Safety, StatusLights::YELLOW);
 
     Comms::comms_layer.configure([](Comms::CommsLayer::ConfigPhase phase) {
         bool waiting = phase == Comms::CommsLayer::ConfigPhase::WaitingForHive;
@@ -130,6 +132,8 @@ void HelloRobot::run() {
 void HelloRobot::crash_report() {
     // over Serial in the future, we'll send this directly over comms
     if (CrashReport) {
+        status_lights.set_all(StatusLights::RED);
+        status_lights.show();
         while (1) {
             Serial.println(CrashReport);
             Serial.println("\nReflash to clear CrashReport (and also please "
