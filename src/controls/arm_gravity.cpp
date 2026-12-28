@@ -27,9 +27,9 @@ constexpr std::array<Link, NUM_JOINTS> LINKS = {{
     {{0.0000f, 0.0000f, 0.0000f}, 3.151f, {0.2357f, 0.0104f, 0.0030f}},     // Pitch 1
     {{0.0000f, 0.0000f, 0.0000f}, 1.926f, {0.3419f, -0.0086f, 0.0081f}},    // Linear
     {{0.5422f, -0.0492f, 0.0050f}, 0.579f, {0.0456f, 0.0485f, -0.0014f}},   // Pitch 2
-    {{0.0718f, 0.0493f, 0.0000f}, 0.633f, {-0.0100f, 0.0138f, -0.1355f}},   // Yaw
-    {{-0.0278f, 0.0000f, -0.2009f}, 0.171f, {-0.0022f, 0.0250f, -0.0399f}}, // Pitch 3
-    {{-0.0023f, 0.0258f, -0.0561f}, 0.270f, {0.0161f, 0.0000f, -0.0207f}},  // Roll, with the placeholder claw
+    {{0.0718f, 0.0493f, 0.0000f}, 0.633f, {-0.0100f, 0.0006f, -0.1362f}},   // Yaw
+    {{-0.0278f, -0.0195f, -0.2000f}, 0.171f, {0.0001f, 0.0241f, -0.0405f}}, // Pitch 3
+    {{0.0000f, 0.0245f, -0.0567f}, 0.270f, {0.0161f, 0.0000f, -0.0207f}},   // Roll, with the placeholder claw
 }};
 
 /// @brief Which of its link's axes (0 is x) each joint turns about or slides along, and which way round.
