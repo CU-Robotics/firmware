@@ -1,5 +1,6 @@
 #include "ethernet_comms.hpp"
 #include "utils/system_log.hpp"
+#include <algorithm>
 
 namespace Comms {
 
@@ -74,6 +75,8 @@ bool EthernetComms::init(uint32_t data_rate) {
 
     // start PTP manager
     m_ptp.begin();
+    m_ptp.setKp(0.5);
+    m_ptp.setKi(0.1);
     m_last_ptp_update_time = micros();
 
     // set the initialized flag
@@ -208,6 +211,15 @@ void EthernetComms::update() {
         return;
 
     m_ptp.update();
+
+    static uint32_t last_ptp_log_time = 0;
+    if (now - last_ptp_log_time >= 1000000) {
+	    last_ptp_log_time = now;
+	    const auto to_us = [](NanoTime ns) {
+		    return static_cast<long>(std::clamp<NanoTime>(ns / 1000, -INT32_MAX, INT32_MAX));
+	    };
+	    SystemLog.info(Subsystem::COMMS, "PTP offset: %ld us, delay: %ld us, lock: %d\n", to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
+    }
 }
 
 } // namespace Comms
