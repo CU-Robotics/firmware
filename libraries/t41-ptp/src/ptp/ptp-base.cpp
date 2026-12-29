@@ -8,8 +8,11 @@ namespace {
 
 // Offsets beyond this are corrected in one jump.
 constexpr NanoTime STEP_LIMIT_NS = 1'000'000; // 1ms
-// Drift and offset limits, loose enough for a master with software timestamps.
-constexpr NanoTime NOISE_LIMIT_NS = 100'000; // 100us
+// Drift limit, loose enough for a master with software timestamps.
+constexpr NanoTime NOISE_LIMIT_NS = 100'000; // 100us per second
+// Offsets beyond this are corrected in one jump, which doesn't learn the drift. It has to be larger than
+// the offset that normal drift builds up between updates, or the drift would never be corrected.
+constexpr NanoTime COARSE_LIMIT_NS = 200'000; // 200us
 constexpr NanoTime DRIFT_ERROR_NS = 1'000'000; // 1ms per second
 // Exchanges this much slower than the recent minimum delay are skipped.
 constexpr NanoTime DELAY_SPIKE_NS = 40'000; // 40us
@@ -240,7 +243,7 @@ void PTPBase::updateController() {
     // Max XTAL drift should be around 30ppm (30000ns/s). If drift is much higher (100000ns/s), master clock is most likely invalid due to severe adjustments
     const bool driftError = currentDriftNsps > DRIFT_ERROR_NS || currentDriftNsps < -DRIFT_ERROR_NS;
     const bool freqMode = currentDriftNsps > NOISE_LIMIT_NS || currentDriftNsps < -NOISE_LIMIT_NS;
-    const bool coarseMode = currentOffset > NOISE_LIMIT_NS || currentOffset < -NOISE_LIMIT_NS;
+    const bool coarseMode = currentOffset > COARSE_LIMIT_NS || currentOffset < -COARSE_LIMIT_NS;
     const NanoTime offsetCorrection = -currentOffset;
 
     double nspsAdjust = 0;
