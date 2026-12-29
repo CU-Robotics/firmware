@@ -10,9 +10,9 @@ This library is based on [IMS-AS-LUH/t41-ptp](https://github.com/IMS-AS-LUH/t41-
 - **`ptp-base.cpp`, `ptp-base.h`, `l3ptp.*`**: Bound the slave's wait for the Delay_Req TX timestamp. Upstream ignores the send result and busy-waits with no timeout, so a failed send (e.g. link down) hangs the caller forever. `sendPTPMessage()` now returns whether the send worked; on failure, or after 1 ms without a timestamp, the exchange is skipped. The master-side `syncMessage()` still waits with no timeout.
 - **`ptp-base.cpp`**: Adapt `updateController()` to a master with software timestamps, whose noise is far above upstream's limits:
   - Offsets over 1 ms are corrected in one jump, before the drift is checked. Upstream never corrects the offset while the measured drift is over 1 us/s.
-  - The drift limit for frequency mode is raised from 1 us/s to 100 us/s, and the offset limit for coarse mode from 1 us to 100 us.
+  - The drift limit for frequency mode is raised from 1 us/s to 100 us/s, and the offset limit for coarse mode from 1 us to 200 us. Coarse mode doesn't learn the drift, so its limit has to be larger than the offset that normal drift builds up between updates.
   - The drift error limit is raised from 100 us/s to 1 ms/s, so that the slave can follow NTP corrections to the master's clock.
-  - `getLockCount()` counts syncs within these limits (offset under 100 us) instead of offsets under 100 ns.
+  - `getLockCount()` counts syncs within these limits (offset under 200 us) instead of offsets under 100 ns.
 - **`ptp-base.cpp`, `ptp-base.h`**: Skip exchanges whose delay is well above the recent minimum, because a slow exchange on a master with software timestamps makes the offset wrong by a similar amount. Exchanges with a negative delay are also skipped.
 - **`l3ptp.cpp`**: Replace the private three-argument `beginMulticast()` calls with `beginMulticastWithReuse()` and check the returned socket initialization status.
 
