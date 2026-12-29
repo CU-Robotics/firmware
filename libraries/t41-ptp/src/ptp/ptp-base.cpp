@@ -604,6 +604,12 @@ void PTPBase::setT3(NanoTime ts) {
 }
 
 void PTPBase::delayRequestMessage() {
+    // Drop anything left over from an exchange that didn't complete, so it can't be mixed into this one
+    t3updated = false;
+    t4updated = false;
+    t5updated = false;
+    t6updated = false;
+
     uint16_t size;
     uint8_t type;
     uint8_t control;
