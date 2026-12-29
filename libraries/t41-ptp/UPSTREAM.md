@@ -14,6 +14,7 @@ This library is based on [IMS-AS-LUH/t41-ptp](https://github.com/IMS-AS-LUH/t41-
   - The drift error limit is raised from 100 us/s to 1 ms/s, so that the slave can follow NTP corrections to the master's clock.
   - `getLockCount()` counts syncs within these limits (offset under 200 us) instead of offsets under 100 ns.
 - **`ptp-base.cpp`, `ptp-base.h`**: Skip exchanges whose delay is well above the recent minimum, because a slow exchange on a master with software timestamps makes the offset wrong by a similar amount. Exchanges with a negative delay are also skipped.
+- **`ptp-base.cpp`**: Clear leftover timestamps when a new Delay_Req is sent. Upstream could combine a late or leftover response with the next exchange, which gave a delay of about -0.5 s.
 - **`l3ptp.cpp`**: Replace the private three-argument `beginMulticast()` calls with `beginMulticastWithReuse()` and check the returned socket initialization status.
 
 ## Firmware build configuration
