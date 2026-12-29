@@ -11,6 +11,10 @@ constexpr NanoTime STEP_LIMIT_NS = 1'000'000; // 1ms
 // Drift and offset limits, loose enough for a master with software timestamps.
 constexpr NanoTime NOISE_LIMIT_NS = 100'000; // 100us
 constexpr NanoTime DRIFT_ERROR_NS = 1'000'000; // 1ms per second
+// Exchanges this much slower than the recent minimum delay are skipped.
+constexpr NanoTime DELAY_SPIKE_NS = 40'000; // 40us
+// Most slow exchanges to skip in a row, in case the path really did get slower.
+constexpr int MAX_SKIPPED = 5;
 
 static void offsetTimer(int64_t ns) {
     using namespace qindesign::network;
@@ -202,6 +206,8 @@ void PTPBase::reset() {
 
     nspsAccu = 0;
     driftNSPS = 0;
+    minDelay = 0;
+    skippedCount = 0;
 }
 
 void PTPBase::setKi(double val) {
@@ -319,6 +325,23 @@ void PTPBase::updateTimer() {
         currentDelay = ((t4 - t1) - (t3 - t2)) / 2;
         currentOffset = (t2 - t1) - currentDelay + hwOffset;
     }
+
+    // Not physically possible, so the timestamps can't be from the same exchange
+    if (currentDelay < 0) {
+        return;
+    }
+
+    // A slow exchange, usually from USB on the master, makes the offset wrong by a similar amount
+    if (minDelay == 0 || currentDelay < minDelay) {
+        minDelay = currentDelay;
+    } else {
+        minDelay += (currentDelay - minDelay) / 64;
+    }
+    if (currentDelay > minDelay + DELAY_SPIKE_NS && skippedCount < MAX_SKIPPED) {
+        skippedCount++;
+        return;
+    }
+    skippedCount = 0;
 
     updateController();
 }

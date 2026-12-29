@@ -8,6 +8,12 @@ This library is based on [IMS-AS-LUH/t41-ptp](https://github.com/IMS-AS-LUH/t41-
 - **`ptp-base.cpp`**: Replace the removed `EthernetIEEE1588.offsetTimer()` API with a helper using `readTimer()` and `writeTimer()`. Normalize negative nanosecond remainders to maintain a valid `timespec`.
 - **`ptp-base.cpp`**: Parenthesize the delay-response condition so that both message types (3 and 9) require slave mode, resolving a `-Wparentheses` warning.
 - **`ptp-base.cpp`, `ptp-base.h`, `l3ptp.*`**: Bound the slave's wait for the Delay_Req TX timestamp. Upstream ignores the send result and busy-waits with no timeout, so a failed send (e.g. link down) hangs the caller forever. `sendPTPMessage()` now returns whether the send worked; on failure, or after 1 ms without a timestamp, the exchange is skipped. The master-side `syncMessage()` still waits with no timeout.
+- **`ptp-base.cpp`**: Adapt `updateController()` to a master with software timestamps, whose noise is far above upstream's limits:
+  - Offsets over 1 ms are corrected in one jump, before the drift is checked. Upstream never corrects the offset while the measured drift is over 1 us/s.
+  - The drift limit for frequency mode is raised from 1 us/s to 100 us/s, and the offset limit for coarse mode from 1 us to 100 us.
+  - The drift error limit is raised from 100 us/s to 1 ms/s, so that the slave can follow NTP corrections to the master's clock.
+  - `getLockCount()` counts syncs within these limits (offset under 100 us) instead of offsets under 100 ns.
+- **`ptp-base.cpp`, `ptp-base.h`**: Skip exchanges whose delay is well above the recent minimum, because a slow exchange on a master with software timestamps makes the offset wrong by a similar amount. Exchanges with a negative delay are also skipped.
 - **`l3ptp.cpp`**: Replace the private three-argument `beginMulticast()` calls with `beginMulticastWithReuse()` and check the returned socket initialization status.
 
 ## Firmware build configuration
@@ -21,4 +27,4 @@ This library is based on [IMS-AS-LUH/t41-ptp](https://github.com/IMS-AS-LUH/t41-
 - Round frequency corrections explicitly when passing them to the newer integer-valued `adjustFreq()` API.
 - Enable upstream diagnostic logging during synchronization testing; disable it for normal operation.
 
-These changes are intended to preserve the upstream synchronization algorithm. The delay-response condition is a minor behavior correction. Recheck the patches when updating either dependency.
+The controller limits and the delay filter change the upstream synchronization algorithm. The other changes are intended to preserve it, apart from the delay-response condition, which is a minor behavior correction. The controller gains are also lowered from the defaults (Kp 1.0, Ki 0.5) to 0.5 and 0.1, in `EthernetComms::init()`. Recheck the patches when updating either dependency.
