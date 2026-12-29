@@ -6,6 +6,12 @@
 
 namespace {
 
+// Offsets beyond this are corrected in one jump.
+constexpr NanoTime STEP_LIMIT_NS = 1'000'000; // 1ms
+// Drift and offset limits, loose enough for a master with software timestamps.
+constexpr NanoTime NOISE_LIMIT_NS = 100'000; // 100us
+constexpr NanoTime DRIFT_ERROR_NS = 1'000'000; // 1ms per second
+
 static void offsetTimer(int64_t ns) {
     using namespace qindesign::network;
 
@@ -209,17 +215,26 @@ void PTPBase::setKp(double val) {
 }
 
 void PTPBase::updateController() {
+    // Too far off to correct gradually, e.g. first sync  after boot.
+    // The drift isn't checked, because software timestamps on the master are too noisy for that.
+    if (currentOffset > STEP_LIMIT_NS || currentOffset < -STEP_LIMIT_NS) {
+	    offsetTimer(-currentOffset);
+	    t2 -= currentOffset;
+	    nspsAccu = 0;
+	    lockcount = 0;
+	    updateCounter++;
+	    return;
+    }
+
     const double t1diff = (t1 - t1last);
     const double t2diff = (t2 - t2last);
     const double currentDrift = t2diff / t1diff;
     const double currentDriftNsps = (1.0 - currentDrift) * NS_PER_S;
 
     // Max XTAL drift should be around 30ppm (30000ns/s). If drift is much higher (100000ns/s), master clock is most likely invalid due to severe adjustments
-    const bool driftError = currentDriftNsps > 100000 || currentDriftNsps < -100000;
-
-    const bool freqMode = currentDriftNsps > 1000 || currentDriftNsps < -1000;
-
-    const bool coarseMode = currentOffset > 1000 || currentOffset < -1000;
+    const bool driftError = currentDriftNsps > DRIFT_ERROR_NS || currentDriftNsps < -DRIFT_ERROR_NS;
+    const bool freqMode = currentDriftNsps > NOISE_LIMIT_NS || currentDriftNsps < -NOISE_LIMIT_NS;
+    const bool coarseMode = currentOffset > NOISE_LIMIT_NS || currentOffset < -NOISE_LIMIT_NS;
     const NanoTime offsetCorrection = -currentOffset;
 
     double nspsAdjust = 0;
@@ -249,7 +264,7 @@ void PTPBase::updateController() {
             t2 += offsetCorrection;
         }
 
-        if (!freqMode && !coarseMode && currentOffset < 100 && currentOffset > -100) {
+        if (!freqMode && !coarseMode) {
             lockcount++;
         } else {
             lockcount = 0;

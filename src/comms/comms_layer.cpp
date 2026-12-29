@@ -160,11 +160,11 @@ FirmwareData &CommsLayer::get_firmware_data() { return m_firmware_data; };
 void CommsLayer::set_firmware_data(FirmwareData &data) { m_firmware_data = data; };
 
 void CommsLayer::configure() {
-    int time = millis();
+    // int time = millis();
     Sendable<ConfigurationStatusData> config_status_sendable;
     while (!m_hive_data.config.config_start.num_config_sections != 0) {
-        SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
-                       millis() - time);
+        // SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
+        //                millis() - time);
         config_status_sendable.data.is_configured = 0;
         config_status_sendable.send_to_comms();
         run();
