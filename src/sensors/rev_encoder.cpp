@@ -1,14 +1,15 @@
 #include "rev_encoder.hpp"
-#include <cmath>
 #include "comms/data/rev_encoder_data.hpp"
 #include "comms/data/sendable.hpp"
+#include <cmath>
 
 void RevEncoder::init() {
-    pinMode(this->config.digital_pin, INPUT);  // Set the pin used to measure the encoder to be an input
+    pinMode(this->config.digital_pin, INPUT); // Set the pin used to measure the encoder to be an input
     freq.begin(this->config.digital_pin, FREQMEASUREMULTI_MARK_ONLY);
-    Serial.printf("Rev Encoder %u init: calculating starting value...\n", static_cast<unsigned int>(this->config.encoder_name));
-    if(this->config.is_relative){
-        for(int i=0;i<500;i++){
+    Serial.printf("Rev Encoder %u init: calculating starting value...\n",
+                  static_cast<unsigned int>(this->config.encoder_name));
+    if (this->config.is_relative) {
+        for (int i = 0; i < 500; i++) {
             this->read();
             delayMicroseconds(5);
         }
@@ -33,18 +34,14 @@ void RevEncoder::read() {
 
 void RevEncoder::send_to_comms() const {
     Comms::Sendable<RevSensorData> sendable;
-        
+
     sendable.data = comms_data;
     sendable.send_to_comms();
 }
 
-float RevEncoder::get_angle_ticks() {
-    return this->ticks;
-}
+float RevEncoder::get_angle_ticks() { return this->ticks; }
 
-float RevEncoder::get_angle_radians() {
-    return this->radians - starting_value;
-}
+float RevEncoder::get_angle_radians() { return this->radians - starting_value; }
 
 void RevEncoder::print() {
     Serial.println("Rev Encoder:");
@@ -54,6 +51,6 @@ void RevEncoder::print() {
     Serial.println(radians);
 }
 void RevEncoder::print_live_data() {
-    Serial.printf(" [Rev Encoder %d]  Angle (rad): %8.4f | Ticks: %8.0f\n", 
-                  (int)config.encoder_name, get_angle_radians(), get_angle_ticks());
+    Serial.printf(" [Rev Encoder %d]  Angle (rad): %8.4f | Ticks: %8.0f\n", (int)config.encoder_name,
+                  get_angle_radians(), get_angle_ticks());
 }

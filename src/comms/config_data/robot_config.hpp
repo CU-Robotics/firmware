@@ -1,13 +1,13 @@
 #pragma once
 
-#include <cstdint>
-#include <vector>      // for std::vector
-#include "comms/config_data/controller.hpp" // for Controller
-#include "comms/config_data/estimator.hpp"  // for LowLevelEstimator, HighLevelEstimator
-#include "comms/config_data/motor.hpp"      // for Motor
-#include "comms/config_data/sensor.hpp"     // for BuffEncoder, IcmImu, D200Lidar, RealsenseCamera
-#include "comms/config_data/state.hpp"      // for StateConfig
+#include "comms/config_data/controller.hpp"  // for Controller
+#include "comms/config_data/estimator.hpp"   // for LowLevelEstimator, HighLevelEstimator
+#include "comms/config_data/motor.hpp"       // for Motor
+#include "comms/config_data/sensor.hpp"      // for BuffEncoder, IcmImu, D200Lidar, RealsenseCamera
+#include "comms/config_data/state.hpp"       // for StateConfig
 #include "comms/config_data/transmitter.hpp" // for Transmitter
+#include <cstdint>
+#include <vector> // for std::vector
 
 namespace Cfg {
 /// @brief The specific robot that this config is for.
@@ -25,16 +25,18 @@ enum class RobotID : uint32_t {
     Outpost,
     Base,
 };
-/// @brief The `ConfigStart` struct is the first packet sent from comms to controls to indicate the start of the config transmission.
+/// @brief The `ConfigStart` struct is the first packet sent from comms to controls to indicate the start of the config
+/// transmission.
 struct ConfigStart : Comms::CommsData {
     /// @brief What robot this config is for
     RobotID robot = RobotID::UnsetRobotID;
-    /// @brief The total number of config sections that will be sent after this packet. This is used to determine when the entire config has been received.
+    /// @brief The total number of config sections that will be sent after this packet. This is used to determine when
+    /// the entire config has been received.
     uint32_t num_config_sections = 0;
     /// @brief Default constructor
-    ConfigStart() : Comms::CommsData(Comms::TypeLabel::ConfigStart, Comms::PhysicalMedium::HID, Comms::Priority::High, sizeof(ConfigStart)) {
-
-    }
+    ConfigStart()
+        : Comms::CommsData(Comms::TypeLabel::ConfigStart, Comms::PhysicalMedium::HID, Comms::Priority::High,
+                           sizeof(ConfigStart)) {}
 };
 
 /// @brief Mega struct that contains all of the configuration data for the robot.
@@ -69,11 +71,12 @@ struct RobotConfig {
     uint32_t num_sections_received = 0;
 
     /// @brief Whether this config is fully configured or not.
-    /// @return true if the number of config sections received matches the number of config sections expected according to the config start packet, false otherwise.
+    /// @return true if the number of config sections received matches the number of config sections expected according
+    /// to the config start packet, false otherwise.
     bool is_configured() const {
         if (num_sections_received == config_start.num_config_sections && config_start.num_config_sections != 0) {
             return true;
-        } else if(num_sections_received > config_start.num_config_sections) {
+        } else if (num_sections_received > config_start.num_config_sections) {
             // should never happen
             // assert(false && "Received more config sections than expected");
         }
@@ -81,4 +84,4 @@ struct RobotConfig {
     }
 };
 
-}
+} // namespace Cfg

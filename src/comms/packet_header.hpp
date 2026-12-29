@@ -1,12 +1,12 @@
 #pragma once
 
-#include <stdint.h>	    // uintX_t
+#include <stdint.h> // uintX_t
 
 /// @brief Comms packet flags
 /// @note These flags are used to indicate the state of the packet
 enum class PacketFlags : uint8_t {
-    NONE        = 0,
-    CONFIGURED  = 1 << 0,    // 0x01
+    NONE = 0,
+    CONFIGURED = 1 << 0, // 0x01
 };
 
 /// @brief The start of frame (SOF) byte

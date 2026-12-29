@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: (c) 2021-2024 Shawn Silverman <shawn@pobox.com>
+// SPDX-FileCopyrightText: (c) 2021-2026 Shawn Silverman <shawn@pobox.com>
 // SPDX-License-Identifier: AGPL-3.0-or-later
 
 // lwipopts.h is the lwIP configuration.
@@ -6,7 +6,7 @@
 
 #pragma once
 
-#include "driver_select.h"
+#include "qnethernet/driver_select.h"
 #include "qnethernet_opts.h"
 
 #ifdef __cplusplus
@@ -28,9 +28,9 @@ extern "C" {
 // #define LWIP_TCPIP_CORE_LOCKING_INPUT 0
 #define SYS_LIGHTWEIGHT_PROT          0  /* 1 */
 #define LWIP_ASSERT_CORE_LOCKED() \
-  qnethernet_hal_check_core_locking(__FILE__, __LINE__, __FUNCTION__)
-void qnethernet_hal_check_core_locking(const char *file, int line,
-                                       const char *func);
+  qnethernet_hal_check_core_locking(__FILE__, __LINE__, __func__)
+void qnethernet_hal_check_core_locking(const char* file, int line,
+                                       const char* func);
 
 // Memory options
 #ifndef MEM_LIBC_MALLOC
@@ -58,13 +58,15 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 
 // Internal Memory Pool Sizes
 // #define MEMP_NUM_PBUF                      16
+#ifndef MEMP_NUM_RAW_PCB
 // #define MEMP_NUM_RAW_PCB                   4
+#endif  // !MEMP_NUM_RAW_PCB
 #ifndef MEMP_NUM_UDP_PCB
 // Increment MEMP_NUM_UDP_PCB by 1 for mDNS, if needed:
 #define MEMP_NUM_UDP_PCB                   8  /* 4 */
 #endif  // !MEMP_NUM_UDP_PCB
 #ifndef MEMP_NUM_TCP_PCB
-#define MEMP_NUM_TCP_PCB                   0  /* 5 */
+#define MEMP_NUM_TCP_PCB                   8  /* 5 */
 #endif  // !MEMP_NUM_TCP_PCB
 #ifndef MEMP_NUM_TCP_PCB_LISTEN
 // #define MEMP_NUM_TCP_PCB_LISTEN            8
@@ -75,7 +77,7 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 // #define MEMP_NUM_FRAG_PBUF                 15
 // #define MEMP_NUM_ARP_QUEUE                 30
 #ifndef MEMP_NUM_IGMP_GROUP
-#define MEMP_NUM_IGMP_GROUP                0  /* 8 */
+#define MEMP_NUM_IGMP_GROUP                9  /* 8 */
 #endif  // !MEMP_NUM_IGMP_GROUP
 /* #define LWIP_NUM_SYS_TIMEOUT_INTERNAL                                \
    (LWIP_TCP + IP_REASSEMBLY + LWIP_ARP + (2*LWIP_DHCP) + LWIP_ACD + \
@@ -105,7 +107,7 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 
 // ARP options
 #ifndef LWIP_ARP
-#define LWIP_ARP                      LWIP_IPV4  /* 1 */
+#define LWIP_ARP                      (LWIP_IPV4)  /* 1 */
 #endif  // LWIP_ARP
 // #define ARP_TABLE_SIZE                10
 // #define ARP_MAXAGE                    300
@@ -135,21 +137,25 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 
 // ICMP options
 #ifndef LWIP_ICMP
-#define LWIP_ICMP           0  /* 1 */
+#define LWIP_ICMP           (LWIP_IPV4)  /* 1 */
 #endif  // LWIP_ICMP
 // #define ICMP_TTL            IP_DEFAULT_TTL
 // #define LWIP_BROADCAST_PING 0
 // #define LWIP_MULTICAST_PING 0
 
 // RAW options
-// #define LWIP_RAW 0
+#ifndef LWIP_RAW
+#define LWIP_RAW ((QNETHERNET_ENABLE_PING_SEND) && (LWIP_IPV4))  /* 0 */
+#endif  // LWIP_RAW
 // #define RAW_TTL  IP_DEFAULT_TTL
 
 // DHCP options
 #ifndef LWIP_DHCP
-#define LWIP_DHCP                       0  /* 0 */
+#define LWIP_DHCP                       ((LWIP_IPV4) && (LWIP_UDP))  /* 0 */
 #endif  // !LWIP_DHCP
+#ifndef LWIP_DHCP_DOES_ACD_CHECK
 #define LWIP_DHCP_DOES_ACD_CHECK        0  /* LWIP_DHCP */
+#endif  // !LWIP_DHCP_DOES_ACD_CHECK
 // #define LWIP_DHCP_BOOTP_FILE            0
 // #define LWIP_DHCP_GET_NTP_SRV           0
 // #define LWIP_DHCP_MAX_NTP_SERVERS       1
@@ -160,9 +166,9 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 #if !defined(LWIP_MDNS_RESPONDER) || LWIP_MDNS_RESPONDER
 // Add both for mDNS:
 #ifndef LWIP_AUTOIP
-#define LWIP_AUTOIP                 LWIP_IPV4  /* 0 */
+#define LWIP_AUTOIP                 (LWIP_IPV4)  /* 0 */
 #endif  // LWIP_AUTOIP
-#define LWIP_DHCP_AUTOIP_COOP       (LWIP_DHCP && LWIP_AUTOIP)  /* 0 */
+#define LWIP_DHCP_AUTOIP_COOP       ((LWIP_DHCP) && (LWIP_AUTOIP))  /* 0 */
 #else
 // #define LWIP_AUTOIP                 0
 // #define LWIP_DHCP_AUTOIP_COOP       0
@@ -181,12 +187,12 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 
 // IGMP options
 #ifndef LWIP_IGMP
-#define LWIP_IGMP 0  /* 0 */
+#define LWIP_IGMP LWIP_IPV4  /* 0 */
 #endif  // !LWIP_IGMP
 
 // DNS options
 #ifndef LWIP_DNS
-#define LWIP_DNS                                LWIP_UDP  /* 0 */
+#define LWIP_DNS                                (LWIP_UDP)  /* 0 */
 #endif  // !LWIP_DNS
 // #define DNS_TABLE_SIZE                          4
 // #define DNS_MAX_NAME_LENGTH                     256
@@ -207,7 +213,7 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 
 // UDP options
 #ifndef LWIP_UDP
-#define LWIP_UDP             (LWIP_IPV4 || LWIP_IPV6)  /* 1 */
+#define LWIP_UDP             ((LWIP_IPV4) || (LWIP_IPV6))  /* 1 */
 #endif  // !LWIP_UDP
 // #define LWIP_UDPLITE         0
 // #define UDP_TTL              IP_DEFAULT_TTL
@@ -216,7 +222,7 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 // TCP options
 
 #ifndef LWIP_TCP
-#define LWIP_TCP                      0  /* 1 */
+#define LWIP_TCP                   ((LWIP_IPV4) || (LWIP_IPV6))  /* 1 */
 #endif  // !LWIP_TCP
 // #define TCP_TTL                    IP_DEFAULT_TTL
 // #define TCP_MAXRTX                 12
@@ -224,10 +230,10 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 // #define TCP_QUEUE_OOSEQ            LWIP_TCP
 // #define LWIP_TCP_SACK_OUT          0
 // #define LWIP_TCP_MAX_SACK_NUM      4
-#define TCP_MSS                    1460  /* 536 */
+#define TCP_MSS                    ((MTU) - 40)  /* 536 */
 // #define TCP_CALCULATE_EFF_SEND_MSS 1
 // #define LWIP_TCP_RTO_TIME          3000
-#define TCP_SND_BUF                (4 * TCP_MSS)  /* (2 * TCP_MSS) */
+#define TCP_SND_BUF                (4 * (TCP_MSS))  /* (2 * TCP_MSS) */
 // #define TCP_SND_QUEUELEN           ((4 * (TCP_SND_BUF) + (TCP_MSS - 1))/(TCP_MSS))
 /* #define TCP_SNDLOWAT \
    LWIP_MIN(LWIP_MAX(((TCP_SND_BUF)/2), (2 * TCP_MSS) + 1), (TCP_SND_BUF) - 1)*/
@@ -269,8 +275,13 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 // #define PBUF_LINK_ENCAPSULATION_HLEN  0
 // #define PBUF_POOL_BUFSIZE             LWIP_MEM_ALIGN_SIZE(TCP_MSS+PBUF_IP_HLEN+PBUF_TRANSPORT_HLEN+PBUF_LINK_ENCAPSULATION_HLEN+PBUF_LINK_HLEN)
 // #define LWIP_PBUF_REF_T               u8_t
-// #define LWIP_PBUF_CUSTOM_DATA
-// #define LWIP_PBUF_CUSTOM_DATA_INIT(p)
+#define LWIP_PBUF_CUSTOM_DATA \
+  u8_t timestampValid;        \
+  struct timespec timestamp;
+#define LWIP_PBUF_CUSTOM_DATA_INIT(p) \
+  (p)->timestampValid = 0;            \
+  (p)->timestamp.tv_sec = 0;          \
+  (p)->timestamp.tv_nsec = 0;
 
 // Network Interfaces options
 #define LWIP_SINGLE_NETIF              1  /* 0 */
@@ -429,7 +440,7 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 // #define LWIP_DHCP6_MAX_DNS_SERVERS      DNS_MAX_SERVERS
 
 // Hook options
-#define LWIP_HOOK_FILENAME "lwip_hooks.h"
+#define LWIP_HOOK_FILENAME "qnethernet/lwip_hooks.h"
 // #define LWIP_HOOK_TCP_ISN(local_ip, local_port, remote_ip, remote_port)
 // #define LWIP_HOOK_TCP_INPACKET_PCB(pcb, hdr, optlen, opt1len, opt2, p)
 // #define LWIP_HOOK_TCP_OUT_TCPOPT_LENGTH(pcb, internal_len)
@@ -507,33 +518,15 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
 #define SNTP_CHECK_RESPONSE 3  /* 0 */
 #define SNTP_UPDATE_DELAY   600000  /* 3600000 */
 
-#if defined(TEENSYDUINO) && defined(__IMXRT1062__)
-#include <imxrt.h>
 #include <sys/time.h>
-#define SNTP_SET_SYSTEM_TIME_US(sec, us)                    \
-  do {                                                      \
-    /* Assume 'sec' and 'us' have the proper range */       \
-    u32_t hi = (sec) >> 17;                                 \
-    u32_t lo = ((sec) << 15) | ((us) << 9)/15625;           \
-                                                            \
-    /* Code similar to teensy4 core's rtc_set(t) */         \
-    /* This version sets the microseconds too    */         \
-                                                            \
-    /* Stop the RTC */                                      \
-    SNVS_HPCR &= ~(SNVS_HPCR_RTC_EN | SNVS_HPCR_HP_TS);     \
-    while (SNVS_HPCR & SNVS_HPCR_RTC_EN) ;  /* Wait */      \
-    /* Stop the SRTC */                                     \
-    SNVS_LPCR &= ~SNVS_LPCR_SRTC_ENV;                       \
-    while (SNVS_LPCR & SNVS_LPCR_SRTC_ENV) ;  /* Wait */    \
-    /* Set the SRTC */                                      \
-    SNVS_LPSRTCLR = lo;                                     \
-    SNVS_LPSRTCMR = hi;                                     \
-    /* Start the SRTC */                                    \
-    SNVS_LPCR |= SNVS_LPCR_SRTC_ENV;                        \
-    while (!(SNVS_LPCR & SNVS_LPCR_SRTC_ENV)) ;  /* Wait */ \
-    /* Start the RTC and sync it to the SRTC */             \
-    SNVS_HPCR |= SNVS_HPCR_RTC_EN | SNVS_HPCR_HP_TS;        \
+#ifndef SNTP_SET_SYSTEM_TIME_US
+#define SNTP_SET_SYSTEM_TIME_US(sec, us)                          \
+  do {                                                            \
+    const struct timeval tv = {(time_t)(sec), (suseconds_t)(us)}; \
+    settimeofday(&tv, NULL);                                      \
   } while (0)
+#endif  // !SNTP_SET_SYSTEM_TIME_US
+#ifndef SNTP_GET_SYSTEM_TIME
 #define SNTP_GET_SYSTEM_TIME(sec, us) \
   do {                                \
     struct timeval tv;                \
@@ -541,11 +534,11 @@ void qnethernet_hal_check_core_locking(const char *file, int line,
     (sec) = tv.tv_sec;                \
     (us) = tv.tv_usec;                \
   } while (0)  /* do { (sec) = 0; (us) = 0; } while(0) */
-#endif  // defined(TEENSYDUINO) && defined(__IMXRT1062__)
+#endif  // SNTP_GET_SYSTEM_TIME
 
 // MDNS options (mdns_opts.h)
 #ifndef LWIP_MDNS_RESPONDER
-#define LWIP_MDNS_RESPONDER LWIP_UDP && LWIP_IGMP  /* 0 */
+#define LWIP_MDNS_RESPONDER (LWIP_UDP) && (LWIP_IGMP)  /* 0 */
 // If you change LWIP_MDNS_RESPONDER to zero here then:
 // 1. Reduce MEMP_NUM_SYS_TIMEOUT by 8
 // 2. Change LWIP_AUTOIP and LWIP_DHCP_AUTOIP_COOP to 0

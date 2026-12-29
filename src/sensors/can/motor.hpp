@@ -1,19 +1,21 @@
 #ifndef CAN_MOTOR_HPP
 #define CAN_MOTOR_HPP
 
-#include <Arduino.h>
 #include "comms/config_data/motor.hpp"
+#include <Arduino.h>
 
 #include <FlexCAN_T4.h>
 #include <cstdint>
 
 /// @brief Unified motor state
 struct MotorState {
-    /// @brief Motor specific torque output. Unit is normalized to [-1, 1] representing the signed percentage of max torque
+    /// @brief Motor specific torque output. Unit is normalized to [-1, 1] representing the signed percentage of max
+    /// torque
     float torque = 0;
     /// @brief Rotational speed of the motor in rad/s, signed
     float speed = 0;
-    /// @brief Motor specific position output. The unit is dependent on the motor but it is normally in a range corresponding to it's encoder
+    /// @brief Motor specific position output. The unit is dependent on the motor but it is normally in a range
+    /// corresponding to it's encoder
     // TODO: This should be in radians and be a float
     uint16_t position = 0;
     /// @brief Temperature of the motor in degrees Celsius
@@ -22,40 +24,43 @@ struct MotorState {
 };
 
 /// @brief An abstract class holding common information for individual CAN-capable motors
-/// @note Motors must be explicitly constructed to avoid uninitialized parameters. Motors exist to be managed by CANManager.
+/// @note Motors must be explicitly constructed to avoid uninitialized parameters. Motors exist to be managed by
+/// CANManager.
 class Motor {
-public:
+  public:
     /// @brief Deleted default constructor. Must explicitly construct this object
     Motor() = delete;
 
-    /// @brief Main constructor. 
+    /// @brief Main constructor.
     /// @param motor_config The configuration struct for this motor
     Motor(Cfg::Motor motor_config)
-         : motor_config(motor_config), m_physical_id(motor_config.physical_id), m_bus_id(motor_config.physical_bus) { }
+        : motor_config(motor_config), m_physical_id(motor_config.physical_id), m_bus_id(motor_config.physical_bus) {}
 
-/// @brief Virtual destructor
-    virtual ~Motor() { }
+    /// @brief Virtual destructor
+    virtual ~Motor() {}
 
-public:
+  public:
     /// @brief Initialize the motor and perform any startup commands
     virtual void init() = 0;
 
     /// @brief Common read command. Fills given message if successful
     /// @param msg The message buffer to fill data into
     /// @return 0 on failure, 1 on success
-    virtual int read(CAN_message_t& msg) = 0;
+    virtual int read(CAN_message_t &msg) = 0;
 
-    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent over the CAN line
+    /// @brief Common write command. This fills the given message if successful. This is used to compile data to be sent
+    /// over the CAN line
     /// @param msg The message buffer to fill data into
     /// @return The index into msg buf where the motor data was written
     /// @note Does not issue a CAN command over the bus
-    virtual int write(CAN_message_t& msg) const = 0;
+    virtual int write(CAN_message_t &msg) const = 0;
 
     /// @brief Zero the motor. This is a safety function to ensure the motor is not actively driving
     /// @note Does not issue a CAN command over the bus
-    virtual void zero_motor() = 0;  // this is virtual because it might differ between motors
+    virtual void zero_motor() = 0; // this is virtual because it might differ between motors
 
-    /// @brief Generic write motor function handling only torque. This is the only common interface of all the motors we use
+    /// @brief Generic write motor function handling only torque. This is the only common interface of all the motors we
+    /// use
     /// @param torque The torque value between [-1, 1]
     /// @note This does not issue a CAN command over the bus
     void write_motor_torque(float torque) {
@@ -63,18 +68,19 @@ public:
         execute_motor_torque_command(torque);
     }
 
-    /// @brief Get the last commanded motor torque. This is used to send to comms so we can log the commanded torque and not just the actual torque
+    /// @brief Get the last commanded motor torque. This is used to send to comms so we can log the commanded torque and
+    /// not just the actual torque
     /// @return The last commanded motor torque
-    float get_commanded_motor_torque() const {
-        return commanded_motor_torque;
-    }
+    float get_commanded_motor_torque() const { return commanded_motor_torque; }
 
     /// @brief Print the current state of the motor
     virtual void print_state() const {
-        Serial.printf("Name: %u\tBus: %u\tID: %u\tTemp: %.2dc\tTorque: % 4.3f%%\tSpeed: % 6.2frad/s\tPos: %5.5d?\n", static_cast<uint32_t>(motor_config.motor_name), motor_config.physical_bus, motor_config.physical_id, m_state.temperature, m_state.torque, m_state.speed, m_state.position);
+        Serial.printf("Name: %u\tBus: %u\tID: %u\tTemp: %.2dc\tTorque: % 4.3f%%\tSpeed: % 6.2frad/s\tPos: %5.5d?\n",
+                      static_cast<uint32_t>(motor_config.motor_name), motor_config.physical_bus,
+                      motor_config.physical_id, m_state.temperature, m_state.torque, m_state.speed, m_state.position);
     }
 
-public:
+  public:
     /// @brief Get the motor controller type
     /// @return The motor controller type
     inline Cfg::MotorControllerType get_controller_type() const { return motor_config.motor_controller_type; }
@@ -98,11 +104,11 @@ public:
     /// @return The current state of the motor
     inline MotorState get_state() const { return m_state; }
 
-protected:
+  protected:
     /// @brief Check if the message is for this motor
     /// @param msg The message to check
     /// @return True if the message is for this motor, false otherwise
-    inline virtual bool check_msg_id(const CAN_message_t& msg) const {
+    inline virtual bool check_msg_id(const CAN_message_t &msg) const {
         // early return if msg ID does not match
         if (msg.id != m_base_id + m_physical_id) {
             return false;
@@ -117,11 +123,12 @@ protected:
         return true;
     }
 
-    /// @brief Execute the motor torque command. This is the actual implementation of writing the motor torque that differs between motors. This is called by write_motor_torque after updating the commanded_motor_torque variable
+    /// @brief Execute the motor torque command. This is the actual implementation of writing the motor torque that
+    /// differs between motors. This is called by write_motor_torque after updating the commanded_motor_torque variable
     /// @param torque The torque value between [-1, 1]
     virtual void execute_motor_torque_command(float torque) = 0;
 
-protected:
+  protected:
     /// @brief motor configuration info, storing motor type, controller type, bus, ID, and name
     Cfg::Motor motor_config;
 
@@ -142,10 +149,10 @@ protected:
     /// @brief The current state of the motor
     MotorState m_state;
 
-private: 
-    /// @brief The last commanded motor torque. This is stored to be sent to comms, it is updated whenever write_motor_torque is called
+  private:
+    /// @brief The last commanded motor torque. This is stored to be sent to comms, it is updated whenever
+    /// write_motor_torque is called
     float commanded_motor_torque = 0.0f;
-
 };
 
 #endif // CAN_MOTOR_HPP

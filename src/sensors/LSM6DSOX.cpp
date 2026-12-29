@@ -15,8 +15,9 @@ void LSM6DSOX::read() {
     sensor.getEvent(&accel, &gyro, &temp);
 
     // assign result to this object's members.
-        // could increase efficiency by specifying which values we need, and only assigning values to the object's members from that. 
-        // However, getEvent will read all values from the sensor regardless, and assigning these values is very fast
+    // could increase efficiency by specifying which values we need, and only assigning values to the object's members
+    // from that. However, getEvent will read all values from the sensor regardless, and assigning these values is very
+    // fast
 
     accel_X = accel.acceleration.x;
     accel_Y = accel.acceleration.y;
@@ -26,7 +27,7 @@ void LSM6DSOX::read() {
     gyro_Z = gyro.gyro.z;
     temperature = temp.temperature;
 
-    //copy the values to the data struct
+    // copy the values to the data struct
     comms_data.accel_X = accel_X;
     comms_data.accel_Y = accel_Y;
     comms_data.accel_Z = accel_Z;
@@ -34,7 +35,6 @@ void LSM6DSOX::read() {
     comms_data.gyro_Y = gyro_Y;
     comms_data.gyro_Z = gyro_Z;
     comms_data.temperature = temperature;
-
 }
 
 void LSM6DSOX::send_to_comms() const {
@@ -45,37 +45,37 @@ void LSM6DSOX::send_to_comms() const {
 
 void LSM6DSOX::set_accel_range(Cfg::LsmImuAccelRange range) {
     switch (range) {
-        case Cfg::LsmImuAccelRange::A_2G:
-            sensor.setAccelRange(LSM6DS_ACCEL_RANGE_2_G);
-            break;
-        case Cfg::LsmImuAccelRange::A_4G:
-            sensor.setAccelRange(LSM6DS_ACCEL_RANGE_4_G);
-            break;
-        case Cfg::LsmImuAccelRange::A_8G:
-            sensor.setAccelRange(LSM6DS_ACCEL_RANGE_8_G);
-            break;
-        case Cfg::LsmImuAccelRange::A_16G:
-            sensor.setAccelRange(LSM6DS_ACCEL_RANGE_16_G);
-            break;
+    case Cfg::LsmImuAccelRange::A_2G:
+        sensor.setAccelRange(LSM6DS_ACCEL_RANGE_2_G);
+        break;
+    case Cfg::LsmImuAccelRange::A_4G:
+        sensor.setAccelRange(LSM6DS_ACCEL_RANGE_4_G);
+        break;
+    case Cfg::LsmImuAccelRange::A_8G:
+        sensor.setAccelRange(LSM6DS_ACCEL_RANGE_8_G);
+        break;
+    case Cfg::LsmImuAccelRange::A_16G:
+        sensor.setAccelRange(LSM6DS_ACCEL_RANGE_16_G);
+        break;
     }
 }
 
 void LSM6DSOX::set_gyro_range(Cfg::LsmImuGyroRange range) {
     switch (range) {
-        case Cfg::LsmImuGyroRange::DPS125:
-            sensor.setGyroRange(LSM6DS_GYRO_RANGE_125_DPS);
-            break;
-        case Cfg::LsmImuGyroRange::DPS250:
-            sensor.setGyroRange(LSM6DS_GYRO_RANGE_250_DPS);
-            break;
-        case Cfg::LsmImuGyroRange::DPS500:
-            sensor.setGyroRange(LSM6DS_GYRO_RANGE_500_DPS);
-            break;
-        case Cfg::LsmImuGyroRange::DPS1000:
-            sensor.setGyroRange(LSM6DS_GYRO_RANGE_1000_DPS);
-            break;
-        case Cfg::LsmImuGyroRange::DPS2000:
-            sensor.setGyroRange(LSM6DS_GYRO_RANGE_2000_DPS);
-            break;
+    case Cfg::LsmImuGyroRange::DPS125:
+        sensor.setGyroRange(LSM6DS_GYRO_RANGE_125_DPS);
+        break;
+    case Cfg::LsmImuGyroRange::DPS250:
+        sensor.setGyroRange(LSM6DS_GYRO_RANGE_250_DPS);
+        break;
+    case Cfg::LsmImuGyroRange::DPS500:
+        sensor.setGyroRange(LSM6DS_GYRO_RANGE_500_DPS);
+        break;
+    case Cfg::LsmImuGyroRange::DPS1000:
+        sensor.setGyroRange(LSM6DS_GYRO_RANGE_1000_DPS);
+        break;
+    case Cfg::LsmImuGyroRange::DPS2000:
+        sensor.setGyroRange(LSM6DS_GYRO_RANGE_2000_DPS);
+        break;
     }
 }

@@ -44,6 +44,11 @@ There are a few other nice helper functions within the makefile. This will list 
 make help
 ```
 
+To run tests:
+```bash
+make test
+```
+
 ## Updating Config File
 
 In order to update the config file, you will need to build and upload a firmware version which will do this. To do this, run:

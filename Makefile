@@ -10,10 +10,14 @@ ifneq ($(filter release,$(MAKECMDGOALS)),)
 	BUILD_TYPE := release
 endif
 
+ifeq ($(BUILD_TYPE),release)
+    FEATURE_DEFINES += -DFW_RELEASE
+endif
+
 CONFIG_DEFINE := 0
 ifneq ($(filter config,$(MAKECMDGOALS)),)
-	CONFIG_DEFINE := 1
-	FEATURE_DEFINES += -DFORCE_UPDATE_CONFIG
+    CONFIG_DEFINE := 1
+    FEATURE_DEFINES += -DFORCE_UPDATE_CONFIG
 endif
 
 BUILD_DIR := $(BUILD_BASE_DIR)/$(BUILD_TYPE)
@@ -34,6 +38,27 @@ TARGET_ELF := $(BUILD_DIR)/$(TARGET).elf
 TARGET_HEX := $(BUILD_DIR)/$(TARGET).hex
 TARGET_MAP := $(BUILD_DIR)/$(TARGET).map
 TARGET_DUMP := $(BUILD_DIR)/$(TARGET).dump
+
+TEST_DIR := test
+TEST_BUILD_DIR := $(BUILD_DIR)/test
+TEST_SUITES := $(notdir $(patsubst %/,%,$(dir $(wildcard $(TEST_DIR)/test_*/test_main.cpp))))
+# Run every host suite by default. To run a subset, for example:
+#   make test TEST_FILTER="test_utils test_fltrs"
+TEST_FILTER ?= $(TEST_SUITES)
+TEST_BINS := $(addprefix $(TEST_BUILD_DIR)/,$(TEST_FILTER))
+
+HOST_CXX ?= c++
+HOST_CC ?= cc
+HOST_TEST_CPPFLAGS := -I$(TEST_DIR)/host -Isrc -Ilibraries/unity -DUNIT_TEST
+HOST_TEST_CXXFLAGS := -std=gnu++23 -O0 -g3 -Wall -Werror
+HOST_TEST_CFLAGS := -std=c11 -O0 -g3 -Wall -Werror
+HOST_TEST_UNITY_OBJ := $(TEST_BUILD_DIR)/unity.o
+HOST_TEST_COMMON_SRC := $(TEST_DIR)/host/test_runner.cpp $(HOST_TEST_UNITY_OBJ)
+HOST_TEST_SRC_test_utils := $(TEST_DIR)/test_utils/test_main.cpp src/utils/wrapping.cpp src/utils/vector_math.cpp
+HOST_TEST_SRC_test_fltrs := $(TEST_DIR)/test_fltrs/test_main.cpp src/filters/pid_filter.cpp src/filters/lowpass_filter.cpp
+HOST_TEST_SRC_test_controls := $(TEST_DIR)/test_controls/test_main.cpp src/controls/controller.cpp
+HOST_TEST_SRC_test_sensors := $(TEST_DIR)/test_sensors/test_main.cpp src/sensors/buff_encoder.cpp src/utils/system_log.cpp
+HOST_TEST_SRC_test_safety := $(TEST_DIR)/test_safety/test_main.cpp src/utils/safety_state.cpp
 
 TEENSY_SRC_DIRS := teensy4
 LIBRARY_SRC_DIRS := libraries
@@ -70,7 +95,9 @@ ARCH_FLAGS := -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-d16 -mthumb
 
 BOARD_DEFINES := -DF_CPU=600000000 -D__IMXRT1062__ -DTEENSYDUINO=159 -DARDUINO_TEENSY41 -DARDUINO=10813
 USB_DEFINES := -DUSB_CUSTOM -DLAYOUT_US_ENGLISH
-PROJECT_DEFINES := $(BOARD_DEFINES) $(USB_DEFINES) -DFIRMWARE $(FEATURE_DEFINES)
+# QNEthernet/lwIP config (kept out of the vendored library so it can be updated as a drop-in)
+QNETHERNET_DEFINES := -DLWIP_TCP=0 -DMEMP_NUM_TCP_PCB=0 -DLWIP_DHCP=0 -DLWIP_ICMP=0 -DLWIP_IGMP=0 -DMEMP_NUM_IGMP_GROUP=0
+PROJECT_DEFINES := $(BOARD_DEFINES) $(USB_DEFINES) -DFIRMWARE $(FEATURE_DEFINES) $(QNETHERNET_DEFINES)
 
 # -MMD: Generate dependency files for each source file
 # -MP: Add a phony target for each dependency to avoid errors if the dependency is missing
@@ -115,7 +142,7 @@ CONFIG_STAMP = $(BUILD_DIR)/.config_define
 CONFIG_CPP_FILE = $(BUILD_DIR)/src/comms/comms_layer.cpp
 
 
-.PHONY: build debug release dump docs clean upload install config update_config_file gdb monitor kill restart help clangd git_scraper
+.PHONY: build debug release dump test test-build docs clean upload install config update_config_file gdb monitor kill restart help clangd git_scraper FORCE
 
 
 build: $(TARGET_HEX)
@@ -131,8 +158,6 @@ config: update_config_file $(TARGET_HEX)
 
 update_config_file: $(CONFIG_STAMP)
 
-FORCE:
-
 $(CONFIG_STAMP): FORCE
 	@mkdir -p $(dir $@)
 	@if [ ! -f "$@" ] || \
@@ -141,6 +166,38 @@ $(CONFIG_STAMP): FORCE
 	fi
 
 $(CONFIG_CPP_FILE:%=%.o): $(CONFIG_STAMP)
+
+
+# Build and run the selected Unity suites as native host executables.
+test: test-build
+	@set -e; for suite in $(TEST_FILTER); do \
+		printf "\n===== %s =====\n" "$$suite"; \
+		"$(TEST_BUILD_DIR)/$$suite"; \
+	done
+
+
+# Compile native test executables without running them.
+test-build: $(TEST_BINS)
+
+
+define HOST_TEST_template
+$(TEST_BUILD_DIR)/$(1): $$(HOST_TEST_COMMON_SRC) $$(HOST_TEST_SRC_$(1)) FORCE
+	@mkdir -p $$(dir $$@)
+	@printf "HOSTTEST %s\n" "$(1)"
+	@$$(HOST_CXX) $$(HOST_TEST_CPPFLAGS) $$(CPPFLAGS) \
+		$$(HOST_TEST_CXXFLAGS) $$(CXXFLAGS) $$(filter-out FORCE,$$^) -o $$@
+endef
+
+$(foreach suite,$(TEST_SUITES),$(eval $(call HOST_TEST_template,$(suite))))
+
+
+$(HOST_TEST_UNITY_OBJ): libraries/unity/unity.c FORCE
+	@mkdir -p $(dir $@)
+	@printf "HOSTCC   %s\n" "$<"
+	@$(HOST_CC) -Ilibraries/unity $(CPPFLAGS) $(HOST_TEST_CFLAGS) $(CFLAGS) -c $< -o $@
+
+
+FORCE:
 
 
 $(TARGET_ELF): $(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS)
@@ -159,9 +216,12 @@ $(TARGET_DUMP): $(TARGET_ELF)
 	@$(OBJDUMP) -dstz $< > $@
 
 
-# Ensure git_scraper finishes before compiling any object files
-$(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS) $(CONFIG_OUT_FILE:%=$(BUILD_DIR)/$.o): | git_scraper
-$(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS) $(CONFIG_OUT_FILE:%=$(BUILD_DIR)/$.o): | update_config_file
+# Ensure git_scraper and config stamp finish before compiling any object files
+$(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS): | git_scraper update_config_file
+
+# Rebuild every object when the Makefile changes, since compiler flags and
+# defines (e.g. QNETHERNET_DEFINES) live here and aren't tracked by the .d files
+$(SRC_OBJS) $(LIBRARY_OBJS) $(TEENSY_OBJS): Makefile
 
 $(BUILD_DIR)/%.c.o: %.c
 	@mkdir -p $(dir $@)
@@ -256,6 +316,8 @@ help:
 	@echo "  build:         compiles the source code and links with libraries"
 	@echo "  dump:          generates a disassembly of the built firmware"
 	@echo "  upload:        builds the source and uploads it to the Teensy"
+	@echo "  test:          builds and runs native Unity unit tests"
+	@echo "  test-build:    builds native Unity test executables"
 	@echo "  gdb:           starts GDB and attaches to the firmware running on a connected Teensy"
 	@echo "  monitor:       monitors any actively running firmware and displays serial output"
 	@echo "  kill:          stops any running firmware"
@@ -267,6 +329,7 @@ help:
 	@echo "Variables:"
 	@echo "  JOBS=N         parallel jobs (defaults to core count)"
 	@echo "  DUMP_OBJS=1    also disassemble each object file"
+	@echo "  TEST_FILTER=\"suite ...\" selects test suites (defaults to all)"
 
 
 # Generate compile_commands.json from the Makefile's flags and source lists.
