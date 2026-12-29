@@ -85,6 +85,8 @@ class PTPBase {
 
     NanoTime currentOffset = 0;
     NanoTime currentDelay = 0;
+    NanoTime minDelay = 0;
+    int skippedCount = 0;
     int nspsAccu = 0;
     double driftNSPS = 0;
     double KI = 0.5;
