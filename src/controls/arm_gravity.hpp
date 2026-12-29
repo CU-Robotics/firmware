@@ -6,7 +6,7 @@
 /// first sagging.
 /// @details Works from the mass and center of what each joint carries, which come from the CAD and from estimates for
 /// the parts it has no mass for (robot-model's tools/engineer_from_onshape.py prints them). They include the
-/// placeholder claw, closed, but not what it holds. It takes the robot as level: on a slope, or leaning, the answer is
+/// claw, closed, but not what it holds. It takes the robot as level: on a slope, or leaning, the answer is
 /// a little off.
 namespace arm_gravity {
 /// @brief The arm's joints, from the base out: Pitch 1, Linear, Pitch 2, Yaw, Pitch 3, Roll.
