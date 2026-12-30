@@ -215,15 +215,36 @@ void EthernetComms::update() {
     m_last_ptp_update_time = now;
 
     // only try updating if the physical link is up
-    if (!is_link_up())
-        return;
+    if (is_link_up())
+        m_ptp.update();
 
-    m_ptp.update();
+    log_ptp_status();
+}
 
-    // log the PTP status once a second
-    static uint32_t last_ptp_log_time = 0;
-    if (now - last_ptp_log_time >= 1000000) {
-        last_ptp_log_time = now;
+void EthernetComms::log_ptp_status() {
+    const uint32_t now = millis();
+    const bool synced = m_ptp.isSynced();
+    const uint32_t since_last_log = now - m_last_ptp_status_log_time;
+
+    if (synced != m_ptp_logged_synced && since_last_log >= m_ptp_change_log_period) {
+        if (synced) {
+            SystemLog.info(Subsystem::COMMS, "PTP synced, offset: %ld us, delay: %ld us\n", to_us(m_ptp.getOffset()),
+                           to_us(m_ptp.getDelay()));
+        } else {
+            SystemLog.warn(Subsystem::COMMS, "PTP lost sync, offset: %ld us, delay: %ld us\n",
+                           to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()));
+        }
+        m_ptp_logged_synced = synced;
+        m_last_ptp_status_log_time = now;
+    } else if (!synced && since_last_log >= m_ptp_unsynced_log_period) {
+        SystemLog.warn(Subsystem::COMMS, "PTP not synced, waiting for the Jetson\n");
+        m_last_ptp_status_log_time = now;
+    }
+
+#ifdef PTP_DEBUG
+    static uint32_t last_debug_log_time = 0;
+    if (now - last_debug_log_time >= 1000) {
+        last_debug_log_time = now;
         // split into whole seconds and milliseconds, since SystemLog can't print floats
         const double time = ptp_time();
         const auto time_s = static_cast<unsigned long>(time);
@@ -231,6 +252,7 @@ void EthernetComms::update() {
         SystemLog.info(Subsystem::COMMS, "PTP time: %lu.%03lu s, offset: %ld us, delay: %ld us, lock: %d\n", time_s,
                        time_ms, to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
     }
+#endif
 }
 
 double EthernetComms::ptp_time() {

@@ -129,6 +129,10 @@ class EthernetComms {
     /// @brief Check to see if the connection is still alive. This acts on a timeout of the last packet received
     void check_connection();
 
+    /// @brief Log when PTP syncs or loses sync, and a reminder every so often while it isn't synced. Define PTP_DEBUG
+    /// to also log the time, offset, delay and lock count every second.
+    void log_ptp_status();
+
   private:
     /// @brief The Teensy's static IP
     const IPAddress m_teensy_ip = {128, 128, 128, 120};
@@ -212,6 +216,19 @@ class EthernetComms {
 
     /// @brief Last time PTP manager polled in microseconds
     uint32_t m_last_ptp_update_time = 0;
+
+    /// @brief Shortest time between a PTP status message and one about a sync change, in milliseconds. Keeps the log
+    /// readable if the sync keeps coming and going. A change that's undone within this time isn't logged.
+    const uint32_t m_ptp_change_log_period = 10000;
+
+    /// @brief Time between reminders that PTP isn't synced, in milliseconds
+    const uint32_t m_ptp_unsynced_log_period = 30000;
+
+    /// @brief Last time a PTP status message was logged, in milliseconds
+    uint32_t m_last_ptp_status_log_time = 0;
+
+    /// @brief Whether PTP was synced according to the last sync change that was logged
+    bool m_ptp_logged_synced = false;
 };
 
 } // namespace Comms
