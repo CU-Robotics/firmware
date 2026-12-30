@@ -12,7 +12,7 @@ constexpr NanoTime STEP_LIMIT_NS = 1'000'000; // 1ms
 constexpr NanoTime NOISE_LIMIT_NS = 100'000; // 100us per second
 // Offsets beyond this are corrected in one jump, which doesn't learn the drift. It has to be larger than
 // the offset that normal drift builds up between updates, or the drift would never be corrected.
-constexpr NanoTime COARSE_LIMIT_NS = 200'000; // 200us
+constexpr NanoTime COARSE_LIMIT_NS = 200'000;  // 200us
 constexpr NanoTime DRIFT_ERROR_NS = 1'000'000; // 1ms per second
 // Exchanges this much slower than the recent minimum delay are skipped.
 constexpr NanoTime DELAY_SPIKE_NS = 40'000; // 40us
@@ -66,7 +66,8 @@ void printTime(const NanoTime t) {
     tmElements_t tme;
     breakTime((time_t)x, tme);
 
-    Serial.printf("%02d.%02d.%04d %02d:%02d:%02d::%03d:%03d:%03d\n", tme.Day, tme.Month, 1970 + tme.Year, tme.Hour, tme.Minute, tme.Second, ms, us, ns);
+    Serial.printf("%02d.%02d.%04d %02d:%02d:%02d::%03d:%03d:%03d\n", tme.Day, tme.Month, 1970 + tme.Year, tme.Hour,
+                  tme.Minute, tme.Second, ms, us, ns);
 }
 
 NanoTime timespecToNanoTime(const timespec &tm) {
@@ -226,21 +227,22 @@ void PTPBase::setKp(double val) {
 void PTPBase::updateController() {
     // Too far off to correct gradually, e.g. first sync  after boot.
     // The drift isn't checked, because software timestamps on the master are too noisy for that.
-    if (currentOffset > STEP_LIMIT_NS || currentOffset < -STEP_LIMIT_NS) {
-	    offsetTimer(-currentOffset);
-	    t2 -= currentOffset;
-	    nspsAccu = 0;
-	    lockcount = 0;
-	    updateCounter++;
-	    return;
-    }
+    // if (currentOffset > STEP_LIMIT_NS || currentOffset < -STEP_LIMIT_NS) {
+    //     offsetTimer(-currentOffset);
+    //     t2 -= currentOffset;
+    //     nspsAccu = 0;
+    //     lockcount = 0;
+    //     updateCounter++;
+    //     return;
+    // }
 
     const double t1diff = (t1 - t1last);
     const double t2diff = (t2 - t2last);
     const double currentDrift = t2diff / t1diff;
     const double currentDriftNsps = (1.0 - currentDrift) * NS_PER_S;
 
-    // Max XTAL drift should be around 30ppm (30000ns/s). If drift is much higher (100000ns/s), master clock is most likely invalid due to severe adjustments
+    // Max XTAL drift should be around 30ppm (30000ns/s). If drift is much higher (100000ns/s), master clock is most
+    // likely invalid due to severe adjustments
     const bool driftError = currentDriftNsps > DRIFT_ERROR_NS || currentDriftNsps < -DRIFT_ERROR_NS;
     const bool freqMode = currentDriftNsps > NOISE_LIMIT_NS || currentDriftNsps < -NOISE_LIMIT_NS;
     const bool coarseMode = currentOffset > COARSE_LIMIT_NS || currentOffset < -COARSE_LIMIT_NS;
@@ -297,7 +299,8 @@ void PTPBase::updateController() {
         } else if (coarseMode) {
             Serial.printf("Coarse mode adjust:%d ns", (int)offsetCorrection);
         } else {
-            Serial.printf("Fine filter mode ns/s:%f C:%f P(%f):%f I(%f):%f", nspsAdjust, nspsAdjustC, KP, nspsAdjustP, KI, nspsAdjustI);
+            Serial.printf("Fine filter mode ns/s:%f C:%f P(%f):%f I(%f):%f", nspsAdjust, nspsAdjustC, KP, nspsAdjustP,
+                          KI, nspsAdjustI);
         }
 
         Serial.println();
@@ -310,7 +313,8 @@ void PTPBase::updateController() {
         Serial.println();
         Serial.println();
     } else {
-        // Serial.printf("%d %d %d %d %d %f %f %f %f\n",updateCounter,coarseMode ? 0 : 1,(int)currentDelay, (int)currentOffset, (int)currentDriftNsps, nspsAdjustC, nspsAdjustP, nspsAdjustI, tempmonGetTemp());
+        // Serial.printf("%d %d %d %d %d %f %f %f %f\n",updateCounter,coarseMode ? 0 : 1,(int)currentDelay,
+        // (int)currentOffset, (int)currentDriftNsps, nspsAdjustC, nspsAdjustP, nspsAdjustI, tempmonGetTemp());
     }
     updateCounter++;
 }
@@ -364,7 +368,8 @@ void PTPBase::parsePTPMessage(const uint8_t *buf, int size, const timespec &recv
     const uint8_t domainNumer = buf[4];
     if (versionPTP == 2) {
         if (logging >= 2) {
-            Serial.printf("PTPMessage messageType:%d versionPTP:%d domainNumer:%d\n", messageType, versionPTP, domainNumer);
+            Serial.printf("PTPMessage messageType:%d versionPTP:%d domainNumer:%d\n", messageType, versionPTP,
+                          domainNumer);
         }
         if (slave && messageType == 0) {
             parseSyncMessage(buf, recv_ts);
@@ -406,7 +411,8 @@ void PTPBase::setT1(NanoTime ts) {
     t1 = ts;
     t1updated = true;
 
-    t2last = t2; // Update T2 only if valid T1 data was received. Otherwise T2last and T1last might not be frrom the same sequenceID
+    t2last = t2; // Update T2 only if valid T1 data was received. Otherwise T2last and T1last might not be frrom the
+                 // same sequenceID
     t2lastvalid = t2last > 0;
     t2 = t2new;
     t2updated = true;
@@ -438,7 +444,9 @@ void PTPBase::setT4(NanoTime ts) {
 }
 
 void PTPBase::parseDelayResponseMessage(const uint8_t *buf, const timespec &recv_ts) {
-    const bool requestingPortIdentityMatch = (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) && (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
+    const bool requestingPortIdentityMatch =
+        (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) &&
+        (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
     if (requestingPortIdentityMatch) {
         setT4(bufferToNanoTime(buf) - bufferToCorrection(buf));
         t6 = timespecToNanoTime(recv_ts);
@@ -458,7 +466,9 @@ void PTPBase::parseDelayResponseMessage(const uint8_t *buf, const timespec &recv
 }
 
 void PTPBase::parseDelayResponseFollowUpMessage(const uint8_t *buf) {
-    const bool requestingPortIdentityMatch = (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) && (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
+    const bool requestingPortIdentityMatch =
+        (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) &&
+        (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
     if (requestingPortIdentityMatch) {
         t5 = bufferToNanoTime(buf);
         t5updated = true;
@@ -666,7 +676,8 @@ void PTPBase::ppsInterruptTriggered(NanoTime pps_ts, NanoTime local_ts) {
     ppsupdated = true;
 }
 
-void PTPBase::initPTPMessage(uint8_t *buf, const uint16_t messageLength, const uint8_t messageType, const uint16_t sequenceID, const uint8_t controlField) {
+void PTPBase::initPTPMessage(uint8_t *buf, const uint16_t messageLength, const uint8_t messageType,
+                             const uint16_t sequenceID, const uint8_t controlField) {
     buf[0] = messageType;
     buf[1] = 2;
     buf[2] = (messageLength >> 8) & 0x00ff;
