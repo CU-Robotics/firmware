@@ -136,6 +136,8 @@ void CommsLayer::receive_packets() {
 
 bool CommsLayer::is_ethernet_connected() { return m_ethernet.is_initialized() && m_ethernet.is_connected(); };
 
+double CommsLayer::ptp_time() { return m_ethernet.ptp_time(); }
+
 bool CommsLayer::is_hid_connected() { return m_hid.is_initialized() && m_hid.is_connected(); };
 
 void CommsLayer::clear_outgoing_buffers() {

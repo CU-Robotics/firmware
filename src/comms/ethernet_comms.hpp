@@ -119,6 +119,12 @@ class EthernetComms {
     /// @brief Handle any periodic updates, including PTP updates.
     void update();
 
+    /// @brief Get the current PTP time, which follows the Jetson's real-time clock.
+    /// @return Seconds since the Unix epoch, or 0 if the clock isn't synced
+    /// @note Safe to call from an interrupt, but not inside a noInterrupts() block, since reading the timer turns
+    /// interrupts back on
+    double ptp_time();
+
   private:
     /// @brief Check to see if the connection is still alive. This acts on a timeout of the last packet received
     void check_connection();
