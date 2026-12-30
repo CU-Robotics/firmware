@@ -6,6 +6,8 @@ namespace {
 
 /// @brief Convert nanoseconds to whole microseconds for logging. SystemLog can't print 64-bit integers or floats, so
 /// values are limited to 32 bits, or about 35 minutes either way.
+/// @param ns time in nanoseconds.
+/// @returns the same time in microseconds.
 long to_us(NanoTime ns) { return static_cast<long>(std::clamp<NanoTime>(ns / 1000, -INT32_MAX, INT32_MAX)); }
 
 } // namespace
@@ -231,8 +233,8 @@ void EthernetComms::log_ptp_status() {
             SystemLog.info(Subsystem::COMMS, "PTP synced, offset: %ld us, delay: %ld us\n", to_us(m_ptp.getOffset()),
                            to_us(m_ptp.getDelay()));
         } else {
-            SystemLog.warn(Subsystem::COMMS, "PTP lost sync, offset: %ld us, delay: %ld us\n",
-                           to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()));
+            SystemLog.warn(Subsystem::COMMS, "PTP lost sync, offset: %ld us, delay: %ld us\n", to_us(m_ptp.getOffset()),
+                           to_us(m_ptp.getDelay()));
         }
         m_ptp_logged_synced = synced;
         m_last_ptp_status_log_time = now;
