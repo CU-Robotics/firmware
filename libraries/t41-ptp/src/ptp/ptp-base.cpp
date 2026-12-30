@@ -6,18 +6,25 @@
 
 namespace {
 
-// Offsets beyond this are corrected in one jump.
-constexpr NanoTime STEP_LIMIT_NS = 1'000'000; // 1ms
-// Drift limit, loose enough for a master with software timestamps.
-constexpr NanoTime NOISE_LIMIT_NS = 100'000; // 100us per second
-// Offsets beyond this are corrected in one jump, which doesn't learn the drift. It has to be larger than
-// the offset that normal drift builds up between updates, or the drift would never be corrected.
-constexpr NanoTime COARSE_LIMIT_NS = 200'000;  // 200us
-constexpr NanoTime DRIFT_ERROR_NS = 1'000'000; // 1ms per second
-// Exchanges this much slower than the recent minimum delay are skipped.
-constexpr NanoTime DELAY_SPIKE_NS = 40'000; // 40us
-// Most slow exchanges to skip in a row, in case the path really did get slower.
-constexpr int MAX_SKIPPED = 5;
+// Limits that decide how updateController() corrects the clock. Upstream's limits assume that the master has hardware
+// timestamps. Ours has software timestamps, which are typically off by around 10 us and sometimes by 100 us or more.
+//
+// Drift is how much faster or slower our clock ran than the master's since the last sync, in ns per second.
+
+// Drift beyond this isn't believable, so the sync is ignored. Crystals are usually within a few tens of us per second,
+// but NTP can change the speed of the master's clock by hundreds. If this is too low, a real drift above it is never
+// corrected, because every sync is ignored. Upstream: 100 us per second.
+constexpr NanoTime DRIFT_ERROR_LIMIT_NSPS = 1'000'000; // 1 ms per second
+
+// Drift beyond this is corrected directly from a single measurement (frequency mode). It has to be well above the
+// timestamp noise, which looks the same as drift. If it's too low, noise keeps triggering this mode and the offset is
+// never corrected. Upstream: 1 us per second.
+constexpr NanoTime FREQ_MODE_LIMIT_NSPS = 100'000; // 100 us per second
+
+// Offsets beyond this are corrected by jumping the clock (coarse mode). That doesn't learn the drift, so this has to be
+// larger than the offset that normal drift builds up between updates, or the clock keeps jumping and never settles.
+// Updates can be 2 s apart, so 200 us allows for a drift of 100 us per second. Upstream: 1 us.
+constexpr NanoTime COARSE_LIMIT_NS = 200'000; // 200 us
 
 static void offsetTimer(int64_t ns) {
     using namespace qindesign::network;
@@ -210,8 +217,6 @@ void PTPBase::reset() {
 
     nspsAccu = 0;
     driftNSPS = 0;
-    minDelay = 0;
-    skippedCount = 0;
 }
 
 void PTPBase::setKi(double val) {
@@ -224,27 +229,38 @@ void PTPBase::setKp(double val) {
     reset();
 }
 
+// Corrects the clock after each complete exchange. There are two things to correct: the time (offset) and the speed
+// (drift). Only the first of these that applies is used for each sync:
+//
+//   1. Drift error  drift > DRIFT_ERROR_LIMIT_NSPS  Ignore the sync. The clock keeps its current speed.
+//   2. Freq mode    drift > FREQ_MODE_LIMIT_NSPS    Add the measured drift to driftNSPS. Doesn't correct the offset.
+//   3. Coarse mode  offset > COARSE_LIMIT_NS        Jump the clock by the offset. Doesn't change the speed.
+//   4. Fine mode    otherwise                       Steer the speed with a PI controller, correcting both over time.
+//
+// Drift is checked first because the offset can't stay corrected while the speed is far off. After boot the offset is
+// decades, so the usual order is freq mode if the drift is large, then one jump, then fine mode from there on.
+//
+// In fine mode, the speed adjustment is the sum of:
+//
+//   driftNSPS       rough drift, only changed by freq mode
+//   KP * offset     reaction to the current offset
+//   KI * nspsAccu   drift learned from the sum of past offsets, which removes the remaining steady offset
+//
+// Freq and coarse mode both clear nspsAccu, so fine mode has to learn the remaining drift again afterwards.
+//
+// The drift is measured by comparing t2 - t2last with t1 - t1last. Corrections to the offset are also added to t2, so
+// that they don't look like drift on the next sync.
+//
+// lockcount is the number of syncs in a row that reached fine mode.
 void PTPBase::updateController() {
-    // Too far off to correct gradually, e.g. first sync  after boot.
-    // The drift isn't checked, because software timestamps on the master are too noisy for that.
-    // if (currentOffset > STEP_LIMIT_NS || currentOffset < -STEP_LIMIT_NS) {
-    //     offsetTimer(-currentOffset);
-    //     t2 -= currentOffset;
-    //     nspsAccu = 0;
-    //     lockcount = 0;
-    //     updateCounter++;
-    //     return;
-    // }
-
     const double t1diff = (t1 - t1last);
     const double t2diff = (t2 - t2last);
     const double currentDrift = t2diff / t1diff;
     const double currentDriftNsps = (1.0 - currentDrift) * NS_PER_S;
 
-    // Max XTAL drift should be around 30ppm (30000ns/s). If drift is much higher (100000ns/s), master clock is most
-    // likely invalid due to severe adjustments
-    const bool driftError = currentDriftNsps > DRIFT_ERROR_NS || currentDriftNsps < -DRIFT_ERROR_NS;
-    const bool freqMode = currentDriftNsps > NOISE_LIMIT_NS || currentDriftNsps < -NOISE_LIMIT_NS;
+    // See the limits' definitions for how they were chosen
+    const bool driftError = currentDriftNsps > DRIFT_ERROR_LIMIT_NSPS || currentDriftNsps < -DRIFT_ERROR_LIMIT_NSPS;
+    const bool freqMode = currentDriftNsps > FREQ_MODE_LIMIT_NSPS || currentDriftNsps < -FREQ_MODE_LIMIT_NSPS;
     const bool coarseMode = currentOffset > COARSE_LIMIT_NS || currentOffset < -COARSE_LIMIT_NS;
     const NanoTime offsetCorrection = -currentOffset;
 
@@ -337,18 +353,6 @@ void PTPBase::updateTimer() {
     if (currentDelay < 0) {
         return;
     }
-
-    // A slow exchange, usually from USB on the master, makes the offset wrong by a similar amount
-    if (minDelay == 0 || currentDelay < minDelay) {
-        minDelay = currentDelay;
-    } else {
-        minDelay += (currentDelay - minDelay) / 64;
-    }
-    if (currentDelay > minDelay + DELAY_SPIKE_NS && skippedCount < MAX_SKIPPED) {
-        skippedCount++;
-        return;
-    }
-    skippedCount = 0;
 
     updateController();
 }
