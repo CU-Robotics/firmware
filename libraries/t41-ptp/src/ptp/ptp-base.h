@@ -21,6 +21,9 @@ class PTPBase {
     void announceMessage();
     void ppsInterruptTriggered(NanoTime pps_ts, NanoTime local_ts);
     int getLockCount();
+    /// @return True if the clock can currently be trusted to follow the master's: several syncs in a row needed only
+    /// small corrections, and the last of them was recent
+    bool isSynced();
 
   protected:
     virtual void initSockets() = 0;
@@ -56,6 +59,7 @@ class PTPBase {
     bool initialised = false;
     uint16_t delayRequestSequenceID = 0;
     int lockcount = 0;
+    uint32_t lastLockMs = 0;
     uint16_t syncSequenceID = 0;
     uint16_t syncServerSequenceID = 0;
     uint16_t announceServerSequenceID = 0;

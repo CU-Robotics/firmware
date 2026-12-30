@@ -2,6 +2,14 @@
 #include "utils/system_log.hpp"
 #include <algorithm>
 
+namespace {
+
+/// @brief Convert nanoseconds to whole microseconds for logging. SystemLog can't print 64-bit integers or floats, so
+/// values are limited to 32 bits, or about 35 minutes either way.
+long to_us(NanoTime ns) { return static_cast<long>(std::clamp<NanoTime>(ns / 1000, -INT32_MAX, INT32_MAX)); }
+
+} // namespace
+
 namespace Comms {
 
 bool EthernetComms::init(uint32_t data_rate) {
@@ -212,13 +220,12 @@ void EthernetComms::update() {
 
     m_ptp.update();
 
+    // log the PTP status once a second
     static uint32_t last_ptp_log_time = 0;
     if (now - last_ptp_log_time >= 1000000) {
-	    last_ptp_log_time = now;
-	    const auto to_us = [](NanoTime ns) {
-		    return static_cast<long>(std::clamp<NanoTime>(ns / 1000, -INT32_MAX, INT32_MAX));
-	    };
-	    SystemLog.info(Subsystem::COMMS, "PTP offset: %ld us, delay: %ld us, lock: %d\n", to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
+        last_ptp_log_time = now;
+        SystemLog.info(Subsystem::COMMS, "PTP offset: %ld us, delay: %ld us, lock: %d\n", to_us(m_ptp.getOffset()),
+                       to_us(m_ptp.getDelay()), m_ptp.getLockCount());
     }
 }
 
