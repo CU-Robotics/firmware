@@ -38,6 +38,8 @@ enum class GenericSensorUse : uint32_t {
     FeederBuffEncoder,
     LowerFeederBuffEncoder,
     YawIcmImu,
+    /// Only set on robots with two geared yaw encoders, where YawBuffEncoder is the 37T gear and this is the 36T gear.
+    YawSectionBuffEncoder,
 };
 
 /// @brief This enum represents the different generic uses for motors that an estimator can have. These are used to map
@@ -156,6 +158,9 @@ struct SensorInfo {
     /// @brief How much weight the estimator should put on the flywheel motor velocity when estimating the shooter ball
     /// velocity vs the velocity of the ball given from the referee system.
     float flywheel_motor_estimate_weight = 0.0;
+    /// @brief the offset for the yaw section encoder (36T gear), in radians. Only used with two geared yaw encoders,
+    /// where yaw_encoder_offset is the 37T gear's own angle at yaw 0. Keep last so older hive configs still line up.
+    float yaw_section_encoder_offset = 0.0;
 };
 
 /// @brief The `Estimator` struct represents the configuration for an estimator, including its type, the generic uses

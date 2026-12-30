@@ -27,6 +27,7 @@ enum class SensorName : uint32_t {
     StereoCameraTrigger,
     LowerFeederEncoder,
     UpperFeederEncoder,
+    YawSectionBuffEncoder,
 
     SensorNameCount
 };

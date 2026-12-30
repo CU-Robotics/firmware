@@ -130,6 +130,14 @@ GimbalAndChassisEstimator::GimbalAndChassisEstimator(const Cfg::Estimator &estim
     yaw_encoder_offset = estimator_config.sensor_info.yaw_encoder_offset;
     pitch_encoder_offset = estimator_config.sensor_info.pitch_encoder_offset;
 
+    const Cfg::SensorName &yaw_section_name =
+        estimator_config.get_sensor_name_by_generic_use(Cfg::GenericSensorUse::YawSectionBuffEncoder);
+    has_two_gear_yaw = yaw_section_name != Cfg::SensorName::UnsetSensorName;
+    if (has_two_gear_yaw) {
+        buff_enc_yaw_section = sensor_manager.get_source_by_name<EncoderSource>(yaw_section_name);
+        yaw_section_encoder_offset = estimator_config.sensor_info.yaw_section_encoder_offset;
+    }
+
     pitch_encoder_direction = estimator_config.sensor_info.pitch_encoder_direction;
     yaw_encoder_direction = estimator_config.sensor_info.yaw_encoder_direction;
 
@@ -169,6 +177,26 @@ void GimbalAndChassisEstimator::step_states(RobotStateArray &updated_state_array
         pitch_enc_angle += 2 * PI;
 
     float yaw_enc_angle = (buff_enc_yaw->get_angle() * yaw_encoder_direction) - yaw_encoder_offset;
+    if (has_two_gear_yaw) {
+        bool section_valid = buff_enc_yaw_section != nullptr && buff_enc_yaw_section->is_last_read_valid();
+        float section_angle =
+            section_valid ? (buff_enc_yaw_section->get_angle() * yaw_encoder_direction) - yaw_section_encoder_offset
+                          : 0.0f;
+        two_gear_yaw.update(yaw_enc_angle, buff_enc_yaw->is_last_read_valid(), section_angle, section_valid);
+        yaw_enc_angle = two_gear_yaw.get_angle();
+
+        // Log at most once a second
+        if (++two_gear_yaw_log_timer >= 1000) {
+            if (!two_gear_yaw.is_locked()) {
+                SystemLog.error(Subsystem::ESTIMATOR, "Yaw encoders: can't find the yaw, holding %f\n", yaw_enc_angle);
+                two_gear_yaw_log_timer = 0;
+            } else if (two_gear_yaw.get_disagreements() >= 100) {
+                SystemLog.error(Subsystem::ESTIMATOR,
+                                "Yaw encoders disagree: a gear may have slipped, check the offsets\n");
+                two_gear_yaw_log_timer = 0;
+            }
+        }
+    }
     while (yaw_enc_angle >= PI)
         yaw_enc_angle -= 2 * PI;
     while (yaw_enc_angle <= -PI)

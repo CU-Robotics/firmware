@@ -77,6 +77,9 @@ class BuffEncoder : public Sensor, public EncoderSource {
     /// @return Read angle (radians)
     inline float get_angle() const override { return m_angle; }
 
+    /// @copydoc EncoderSource::is_last_read_valid()
+    inline bool is_last_read_valid() const override { return last_read_valid; }
+
     /// @brief Get the configured name of this encoder
     /// @return The name of this encoder
     inline Cfg::SensorName get_name() const { return config_data.encoder_name; }
@@ -109,6 +112,9 @@ class BuffEncoder : public Sensor, public EncoderSource {
   private:
     /// @brief Read angle from the encoder
     float m_angle = 0.f;
+
+    /// @brief Whether the last read() got a good reading
+    bool last_read_valid = false;
 
     /// @brief Configuration data for the encoder
     const Cfg::BuffEncoder &config_data;

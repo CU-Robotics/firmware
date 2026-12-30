@@ -6,6 +6,7 @@
 #include "sensors/encoder_source.hpp"
 #include "sensors/gyro_source.hpp"
 #include "sensors/sensor_manager.hpp"
+#include "sensors/two_gear_yaw.hpp"
 #include "state.hpp"
 #include "utils/safety.hpp"
 #include "utils/timing.hpp"
@@ -207,6 +208,16 @@ struct GimbalAndChassisEstimator : public Estimator {
 
     /// @brief BuffEncoder on the yaw
     std::shared_ptr<EncoderSource> buff_enc_yaw;
+    /// @brief BuffEncoder on the yaw section gear, only set with two geared yaw encoders
+    std::shared_ptr<EncoderSource> buff_enc_yaw_section;
+    /// @brief Whether the yaw has two geared encoders instead of one 1:1 encoder
+    bool has_two_gear_yaw = false;
+    /// @brief Works out the yaw from the two geared encoders
+    TwoGearYaw two_gear_yaw;
+    /// @brief Section encoder angle at yaw 0 (radians)
+    float yaw_section_encoder_offset = 0;
+    /// @brief Loops since the last two gear yaw error was logged
+    uint32_t two_gear_yaw_log_timer = 0;
     /// @brief BuffEncoder on the pitch
     std::shared_ptr<EncoderSource> buff_enc_pitch;
     /// @brief ICM20649 IMU

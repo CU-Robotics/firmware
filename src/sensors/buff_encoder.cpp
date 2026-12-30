@@ -38,6 +38,7 @@ void BuffEncoder::isr_stop_transfer(EventResponderRef spi_event) {
     arm_dcache_delete(rx_buffer, 32);
 }
 void BuffEncoder::read() {
+    last_read_valid = false;
     if (shared_dma_flag != nullptr && *shared_dma_flag == true) {
         return;
     }
@@ -82,6 +83,8 @@ void BuffEncoder::read() {
 
     // assign angle
     m_angle = radians;
+    // All zeros passes the CRC, but is also what an unread buffer or a dead MISO line gives
+    last_read_valid = raw_angle != 0 || status != 0;
 
     // Serial.printf("Buff Encoder %u - angle: %f\n", static_cast<uint32_t>(config_data.encoder_name), m_angle);
 
