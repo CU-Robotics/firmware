@@ -8,11 +8,15 @@ const IPAddress pAdr{224, 0, 0, 107};
 const int eventPort = 319;
 const int generalPort = 320;
 
+// Packets each socket can hold between polls. QNEthernet's default is 1, so messages that arrive close together, like
+// Announce and Follow_Up, would overwrite each other and the exchange would be lost.
+const size_t receiveQueueSize = 4;
+
 l3PTP::l3PTP(bool master_, bool slave_, bool p2p_) : PTPBase(master_, slave_, p2p_) {}
 
 void l3PTP::initSockets() {
-    eventSocket = new qindesign::network::EthernetUDP;
-    generalSocket = new qindesign::network::EthernetUDP;
+    eventSocket = new qindesign::network::EthernetUDP(receiveQueueSize);
+    generalSocket = new qindesign::network::EthernetUDP(receiveQueueSize);
 
     const bool eventOk = eventSocket->beginMulticastWithReuse(adr, eventPort);
     const bool generalOk = generalSocket->beginMulticastWithReuse(adr, generalPort);
@@ -22,8 +26,8 @@ void l3PTP::initSockets() {
     }
 
     if (p2p) {
-        pEventSocket = new qindesign::network::EthernetUDP;
-        pGeneralSocket = new qindesign::network::EthernetUDP;
+        pEventSocket = new qindesign::network::EthernetUDP(receiveQueueSize);
+        pGeneralSocket = new qindesign::network::EthernetUDP(receiveQueueSize);
 
         const bool pEventOk = pEventSocket->beginMulticastWithReuse(pAdr, eventPort);
         const bool pGeneralOk = pGeneralSocket->beginMulticastWithReuse(pAdr, generalPort);

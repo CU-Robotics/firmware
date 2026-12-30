@@ -14,6 +14,7 @@ This library is based on [IMS-AS-LUH/t41-ptp](https://github.com/IMS-AS-LUH/t41-
   - `getLockCount()` counts syncs within these limits (offset under 200 us) instead of offsets under 100 ns.
 - **`ptp-base.cpp`**: Skip exchanges with a negative delay. They aren't physically possible, so their timestamps can't be from the same exchange.
 - **`ptp-base.cpp`**: Clear leftover timestamps when a new Delay_Req is sent. Upstream could combine a late or leftover response with the next exchange, which gave a delay of about -0.5 s.
+- **`l3ptp.cpp`**: Raise the sockets' receive queues from QNEthernet's default of 1 packet to 4. Messages that arrive between two polls, like Announce and Follow_Up, could overwrite each other, and the exchange was lost.
 - **`l3ptp.cpp`**: Replace the private three-argument `beginMulticast()` calls with `beginMulticastWithReuse()` and check the returned socket initialization status.
 
 ## Firmware build configuration
