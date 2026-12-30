@@ -224,9 +224,23 @@ void EthernetComms::update() {
     static uint32_t last_ptp_log_time = 0;
     if (now - last_ptp_log_time >= 1000000) {
         last_ptp_log_time = now;
-        SystemLog.info(Subsystem::COMMS, "PTP offset: %ld us, delay: %ld us, lock: %d\n", to_us(m_ptp.getOffset()),
-                       to_us(m_ptp.getDelay()), m_ptp.getLockCount());
+        // split into whole seconds and milliseconds, since SystemLog can't print floats
+        const double time = ptp_time();
+        const auto time_s = static_cast<unsigned long>(time);
+        const auto time_ms = static_cast<unsigned long>((time - time_s) * 1000);
+        SystemLog.info(Subsystem::COMMS, "PTP time: %lu.%03lu s, offset: %ld us, delay: %ld us, lock: %d\n", time_s,
+                       time_ms, to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
     }
+}
+
+double EthernetComms::ptp_time() {
+    // this also covers Ethernet not having started, when the timer can't be read
+    if (!m_ptp.isSynced())
+        return 0.0;
+
+    timespec now;
+    qn::EthernetIEEE1588.readTimer(now);
+    return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
 }
 
 } // namespace Comms
