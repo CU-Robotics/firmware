@@ -201,9 +201,6 @@ class EthernetComms {
         false  // p2p
     };
 
-    /// @brief Whether PTP manager is ready to poll
-    bool ptp_ready = false;
-
     /// @brief Time at which PTP polls for updates in microseconds
     const uint32_t m_ptp_update_period = 10000;
 

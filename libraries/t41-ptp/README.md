@@ -5,7 +5,7 @@ This [repository](https://github.com/IMS-AS-LUH/t41-ptp) provides the source cod
 
 This library was created by the Architectures and Systems Group of the Institute of Microelectronic Systems ([IMS/AS](https://www.ims.uni-hannover.de/de/institut/architekturen-und-systeme/)) at the [Leibniz University](https://www.uni-hannover.de) in Germany.
 
-![Screenshot](/doc/0.png?raw=true)
+![Screenshot](https://raw.githubusercontent.com/IMS-AS-LUH/t41-ptp/main/doc/0.png)
 
 ## Getting Started
 
@@ -20,11 +20,11 @@ This library was created by the Architectures and Systems Group of the Institute
 - Restart Arduino IDE
 
 ### Examples
-We provide examples for a Teensy 4.1 to act as PTP Slave and PTP Master 
+[Upstream](https://github.com/IMS-AS-LUH/t41-ptp/tree/main/examples) provides examples for a Teensy 4.1 to act as PTP Slave and PTP Master 
 
 ### Test Setup
 A GPS module ([Adafruit Ultimate GPS](https://www.adafruit.com/product/746)) is connected to the PTP Master ([Teensy 4.1](https://www.pjrc.com/store/teensy41.html)) via a PPS signal. The PTP Slave ([Teensy 4.1](https://www.pjrc.com/store/teensy41.html)) is synchronized to the PTP Master via a [network connection](https://www.pjrc.com/store/ethernet_kit.html).
-![Setup](/doc/1.jpg?raw=true)
+![Setup](https://raw.githubusercontent.com/IMS-AS-LUH/t41-ptp/main/doc/1.jpg)
 
 ## Citation
 If you use our PTP library (or parts of it) in scientific work,

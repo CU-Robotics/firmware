@@ -26,6 +26,15 @@ constexpr NanoTime FREQ_MODE_LIMIT_NSPS = 100'000; // 100 us per second
 // Updates can be 2 s apart, so 200 us allows for a drift of 100 us per second. Upstream: 1 us.
 constexpr NanoTime COARSE_LIMIT_NS = 200'000; // 200 us
 
+// Syncs in a row that have to reach fine mode before the clock counts as synced. One isn't enough, since a single good
+// measurement can be luck.
+constexpr int MIN_SYNCED_LOCK_COUNT = 5;
+
+// Longest time since the last sync that reached fine mode for the clock to still count as synced. The lock count alone
+// doesn't show that the master has gone away, because it only changes when a sync completes. This allows for a few
+// missed syncs, during which the clock barely drifts because its speed has already been corrected.
+constexpr uint32_t SYNC_TIMEOUT_MS = 10'000;
+
 static void offsetTimer(int64_t ns) {
     using namespace qindesign::network;
 
@@ -217,6 +226,7 @@ void PTPBase::reset() {
 
     nspsAccu = 0;
     driftNSPS = 0;
+    lockcount = 0;
 }
 
 void PTPBase::setKi(double val) {
@@ -293,6 +303,7 @@ void PTPBase::updateController() {
 
         if (!freqMode && !coarseMode) {
             lockcount++;
+            lastLockMs = millis();
         } else {
             lockcount = 0;
         }
@@ -336,6 +347,8 @@ void PTPBase::updateController() {
 }
 
 int PTPBase::getLockCount() { return lockcount; }
+
+bool PTPBase::isSynced() { return lockcount >= MIN_SYNCED_LOCK_COUNT && millis() - lastLockMs < SYNC_TIMEOUT_MS; }
 
 void PTPBase::updateTimer() {
     if (logging >= 2) {
