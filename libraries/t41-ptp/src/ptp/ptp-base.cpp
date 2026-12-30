@@ -6,6 +6,35 @@
 
 namespace {
 
+// Limits that decide how updateController() corrects the clock. Upstream's limits assume that the master has hardware
+// timestamps. Ours has software timestamps, which are typically off by around 10 us and sometimes by 100 us or more.
+//
+// Drift is how much faster or slower our clock ran than the master's since the last sync, in ns per second.
+
+// Drift beyond this isn't believable, so the sync is ignored. Crystals are usually within a few tens of us per second,
+// but NTP can change the speed of the master's clock by hundreds. If this is too low, a real drift above it is never
+// corrected, because every sync is ignored. Upstream: 100 us per second.
+constexpr NanoTime DRIFT_ERROR_LIMIT_NSPS = 1'000'000; // 1 ms per second
+
+// Drift beyond this is corrected directly from a single measurement (frequency mode). It has to be well above the
+// timestamp noise, which looks the same as drift. If it's too low, noise keeps triggering this mode and the offset is
+// never corrected. Upstream: 1 us per second.
+constexpr NanoTime FREQ_MODE_LIMIT_NSPS = 100'000; // 100 us per second
+
+// Offsets beyond this are corrected by jumping the clock (coarse mode). That doesn't learn the drift, so this has to be
+// larger than the offset that normal drift builds up between updates, or the clock keeps jumping and never settles.
+// Updates can be 2 s apart, so 200 us allows for a drift of 100 us per second. Upstream: 1 us.
+constexpr NanoTime COARSE_LIMIT_NS = 200'000; // 200 us
+
+// Syncs in a row that have to reach fine mode before the clock counts as synced. One isn't enough, since a single good
+// measurement can be luck.
+constexpr int MIN_SYNCED_LOCK_COUNT = 5;
+
+// Longest time since the last sync that reached fine mode for the clock to still count as synced. The lock count alone
+// doesn't show that the master has gone away, because it only changes when a sync completes. This allows for a few
+// missed syncs, during which the clock barely drifts because its speed has already been corrected.
+constexpr uint32_t SYNC_TIMEOUT_MS = 10'000;
+
 static void offsetTimer(int64_t ns) {
     using namespace qindesign::network;
 
@@ -53,7 +82,8 @@ void printTime(const NanoTime t) {
     tmElements_t tme;
     breakTime((time_t)x, tme);
 
-    Serial.printf("%02d.%02d.%04d %02d:%02d:%02d::%03d:%03d:%03d\n", tme.Day, tme.Month, 1970 + tme.Year, tme.Hour, tme.Minute, tme.Second, ms, us, ns);
+    Serial.printf("%02d.%02d.%04d %02d:%02d:%02d::%03d:%03d:%03d\n", tme.Day, tme.Month, 1970 + tme.Year, tme.Hour,
+                  tme.Minute, tme.Second, ms, us, ns);
 }
 
 NanoTime timespecToNanoTime(const timespec &tm) {
@@ -196,6 +226,7 @@ void PTPBase::reset() {
 
     nspsAccu = 0;
     driftNSPS = 0;
+    lockcount = 0;
 }
 
 void PTPBase::setKi(double val) {
@@ -208,18 +239,39 @@ void PTPBase::setKp(double val) {
     reset();
 }
 
+// Corrects the clock after each complete exchange. There are two things to correct: the time (offset) and the speed
+// (drift). Only the first of these that applies is used for each sync:
+//
+//   1. Drift error  drift > DRIFT_ERROR_LIMIT_NSPS  Ignore the sync. The clock keeps its current speed.
+//   2. Freq mode    drift > FREQ_MODE_LIMIT_NSPS    Add the measured drift to driftNSPS. Doesn't correct the offset.
+//   3. Coarse mode  offset > COARSE_LIMIT_NS        Jump the clock by the offset. Doesn't change the speed.
+//   4. Fine mode    otherwise                       Steer the speed with a PI controller, correcting both over time.
+//
+// Drift is checked first because the offset can't stay corrected while the speed is far off. After boot the offset is
+// decades, so the usual order is freq mode if the drift is large, then one jump, then fine mode from there on.
+//
+// In fine mode, the speed adjustment is the sum of:
+//
+//   driftNSPS       rough drift, only changed by freq mode
+//   KP * offset     reaction to the current offset
+//   KI * nspsAccu   drift learned from the sum of past offsets, which removes the remaining steady offset
+//
+// Freq and coarse mode both clear nspsAccu, so fine mode has to learn the remaining drift again afterwards.
+//
+// The drift is measured by comparing t2 - t2last with t1 - t1last. Corrections to the offset are also added to t2, so
+// that they don't look like drift on the next sync.
+//
+// lockcount is the number of syncs in a row that reached fine mode.
 void PTPBase::updateController() {
     const double t1diff = (t1 - t1last);
     const double t2diff = (t2 - t2last);
     const double currentDrift = t2diff / t1diff;
     const double currentDriftNsps = (1.0 - currentDrift) * NS_PER_S;
 
-    // Max XTAL drift should be around 30ppm (30000ns/s). If drift is much higher (100000ns/s), master clock is most likely invalid due to severe adjustments
-    const bool driftError = currentDriftNsps > 100000 || currentDriftNsps < -100000;
-
-    const bool freqMode = currentDriftNsps > 1000 || currentDriftNsps < -1000;
-
-    const bool coarseMode = currentOffset > 1000 || currentOffset < -1000;
+    // See the limits' definitions for how they were chosen
+    const bool driftError = currentDriftNsps > DRIFT_ERROR_LIMIT_NSPS || currentDriftNsps < -DRIFT_ERROR_LIMIT_NSPS;
+    const bool freqMode = currentDriftNsps > FREQ_MODE_LIMIT_NSPS || currentDriftNsps < -FREQ_MODE_LIMIT_NSPS;
+    const bool coarseMode = currentOffset > COARSE_LIMIT_NS || currentOffset < -COARSE_LIMIT_NS;
     const NanoTime offsetCorrection = -currentOffset;
 
     double nspsAdjust = 0;
@@ -249,8 +301,9 @@ void PTPBase::updateController() {
             t2 += offsetCorrection;
         }
 
-        if (!freqMode && !coarseMode && currentOffset < 100 && currentOffset > -100) {
+        if (!freqMode && !coarseMode) {
             lockcount++;
+            lastLockMs = millis();
         } else {
             lockcount = 0;
         }
@@ -273,7 +326,8 @@ void PTPBase::updateController() {
         } else if (coarseMode) {
             Serial.printf("Coarse mode adjust:%d ns", (int)offsetCorrection);
         } else {
-            Serial.printf("Fine filter mode ns/s:%f C:%f P(%f):%f I(%f):%f", nspsAdjust, nspsAdjustC, KP, nspsAdjustP, KI, nspsAdjustI);
+            Serial.printf("Fine filter mode ns/s:%f C:%f P(%f):%f I(%f):%f", nspsAdjust, nspsAdjustC, KP, nspsAdjustP,
+                          KI, nspsAdjustI);
         }
 
         Serial.println();
@@ -286,12 +340,15 @@ void PTPBase::updateController() {
         Serial.println();
         Serial.println();
     } else {
-        // Serial.printf("%d %d %d %d %d %f %f %f %f\n",updateCounter,coarseMode ? 0 : 1,(int)currentDelay, (int)currentOffset, (int)currentDriftNsps, nspsAdjustC, nspsAdjustP, nspsAdjustI, tempmonGetTemp());
+        // Serial.printf("%d %d %d %d %d %f %f %f %f\n",updateCounter,coarseMode ? 0 : 1,(int)currentDelay,
+        // (int)currentOffset, (int)currentDriftNsps, nspsAdjustC, nspsAdjustP, nspsAdjustI, tempmonGetTemp());
     }
     updateCounter++;
 }
 
 int PTPBase::getLockCount() { return lockcount; }
+
+bool PTPBase::isSynced() { return lockcount >= MIN_SYNCED_LOCK_COUNT && millis() - lastLockMs < SYNC_TIMEOUT_MS; }
 
 void PTPBase::updateTimer() {
     if (logging >= 2) {
@@ -303,6 +360,11 @@ void PTPBase::updateTimer() {
     } else {
         currentDelay = ((t4 - t1) - (t3 - t2)) / 2;
         currentOffset = (t2 - t1) - currentDelay + hwOffset;
+    }
+
+    // Not physically possible, so the timestamps can't be from the same exchange
+    if (currentDelay < 0) {
+        return;
     }
 
     updateController();
@@ -323,7 +385,8 @@ void PTPBase::parsePTPMessage(const uint8_t *buf, int size, const timespec &recv
     const uint8_t domainNumer = buf[4];
     if (versionPTP == 2) {
         if (logging >= 2) {
-            Serial.printf("PTPMessage messageType:%d versionPTP:%d domainNumer:%d\n", messageType, versionPTP, domainNumer);
+            Serial.printf("PTPMessage messageType:%d versionPTP:%d domainNumer:%d\n", messageType, versionPTP,
+                          domainNumer);
         }
         if (slave && messageType == 0) {
             parseSyncMessage(buf, recv_ts);
@@ -365,7 +428,8 @@ void PTPBase::setT1(NanoTime ts) {
     t1 = ts;
     t1updated = true;
 
-    t2last = t2; // Update T2 only if valid T1 data was received. Otherwise T2last and T1last might not be frrom the same sequenceID
+    t2last = t2; // Update T2 only if valid T1 data was received. Otherwise T2last and T1last might not be frrom the
+                 // same sequenceID
     t2lastvalid = t2last > 0;
     t2 = t2new;
     t2updated = true;
@@ -397,7 +461,9 @@ void PTPBase::setT4(NanoTime ts) {
 }
 
 void PTPBase::parseDelayResponseMessage(const uint8_t *buf, const timespec &recv_ts) {
-    const bool requestingPortIdentityMatch = (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) && (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
+    const bool requestingPortIdentityMatch =
+        (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) &&
+        (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
     if (requestingPortIdentityMatch) {
         setT4(bufferToNanoTime(buf) - bufferToCorrection(buf));
         t6 = timespecToNanoTime(recv_ts);
@@ -417,7 +483,9 @@ void PTPBase::parseDelayResponseMessage(const uint8_t *buf, const timespec &recv
 }
 
 void PTPBase::parseDelayResponseFollowUpMessage(const uint8_t *buf) {
-    const bool requestingPortIdentityMatch = (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) && (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
+    const bool requestingPortIdentityMatch =
+        (buf[44] == clockID[0]) && (buf[45] == clockID[1]) && (buf[46] == clockID[2]) && (buf[47] == clockID[3]) &&
+        (buf[48] == clockID[4]) && (buf[49] == clockID[5]) && (buf[50] == clockID[6]) && (buf[51] == clockID[7]);
     if (requestingPortIdentityMatch) {
         t5 = bufferToNanoTime(buf);
         t5updated = true;
@@ -563,6 +631,12 @@ void PTPBase::setT3(NanoTime ts) {
 }
 
 void PTPBase::delayRequestMessage() {
+    // Drop anything left over from an exchange that didn't complete, so it can't be mixed into this one
+    t3updated = false;
+    t4updated = false;
+    t5updated = false;
+    t6updated = false;
+
     uint16_t size;
     uint8_t type;
     uint8_t control;
@@ -619,7 +693,8 @@ void PTPBase::ppsInterruptTriggered(NanoTime pps_ts, NanoTime local_ts) {
     ppsupdated = true;
 }
 
-void PTPBase::initPTPMessage(uint8_t *buf, const uint16_t messageLength, const uint8_t messageType, const uint16_t sequenceID, const uint8_t controlField) {
+void PTPBase::initPTPMessage(uint8_t *buf, const uint16_t messageLength, const uint8_t messageType,
+                             const uint16_t sequenceID, const uint8_t controlField) {
     buf[0] = messageType;
     buf[1] = 2;
     buf[2] = (messageLength >> 8) & 0x00ff;
