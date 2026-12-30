@@ -162,11 +162,17 @@ FirmwareData &CommsLayer::get_firmware_data() { return m_firmware_data; };
 void CommsLayer::set_firmware_data(FirmwareData &data) { m_firmware_data = data; };
 
 void CommsLayer::configure() {
-    // int time = millis();
+    const uint32_t start_time = millis();
+    uint32_t last_log_time = start_time;
     Sendable<ConfigurationStatusData> config_status_sendable;
     while (!m_hive_data.config.config_start.num_config_sections != 0) {
-        // SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
-        //                millis() - time);
+        // log once a second, since this loop runs every 5 ms
+        const uint32_t now = millis();
+        if (now - last_log_time >= 1000) {
+            last_log_time = now;
+            SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %lu ms\n",
+                           now - start_time);
+        }
         config_status_sendable.data.is_configured = 0;
         config_status_sendable.send_to_comms();
         run();
