@@ -47,6 +47,8 @@ int CommsLayer::init() {
 };
 
 int CommsLayer::run() {
+    m_ethernet.update();
+
     // read packets from the physical layers
     receive_packets();
 
@@ -134,6 +136,8 @@ void CommsLayer::receive_packets() {
 
 bool CommsLayer::is_ethernet_connected() { return m_ethernet.is_initialized() && m_ethernet.is_connected(); };
 
+double CommsLayer::ptp_time() { return m_ethernet.ptp_time(); }
+
 bool CommsLayer::is_hid_connected() { return m_hid.is_initialized() && m_hid.is_connected(); };
 
 void CommsLayer::clear_outgoing_buffers() {
@@ -160,6 +164,7 @@ void CommsLayer::set_firmware_data(FirmwareData &data) { m_firmware_data = data;
 void CommsLayer::configure() {
     Cfg::RobotConfig &config = m_hive_data.config;
     const uint32_t start_time = millis();
+    uint32_t last_log_time = start_time;
     while (!config.is_configured()) {
         if (config.is_stalled(micros())) {
             SystemLog.warn(Subsystem::COMMS, "Config stalled at %d of %d sections, waiting for a new config start\n",
@@ -168,12 +173,17 @@ void CommsLayer::configure() {
         }
 
         const bool started = config.config_start.num_config_sections != 0;
-        if (started) {
-            SystemLog.info(Subsystem::COMMS, "Config: received %d of %d sections\n", config.num_sections_received,
-                           config.config_start.num_config_sections);
-        } else {
-            SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %d ms\n",
-                           millis() - start_time);
+        // log once a second, since this loop runs every 5 ms
+        const uint32_t now = millis();
+        if (now - last_log_time >= 1000) {
+            last_log_time = now;
+            if (started) {
+                SystemLog.info(Subsystem::COMMS, "Config: received %d of %d sections\n", config.num_sections_received,
+                               config.config_start.num_config_sections);
+            } else {
+                SystemLog.info(Subsystem::COMMS, "Waiting for config start packet... time since start: %lu ms\n",
+                               now - start_time);
+            }
         }
 
         Sendable<ConfigurationStatusData> config_status_sendable;

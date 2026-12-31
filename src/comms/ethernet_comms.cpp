@@ -1,5 +1,16 @@
 #include "ethernet_comms.hpp"
 #include "utils/system_log.hpp"
+#include <algorithm>
+
+namespace {
+
+/// @brief Convert nanoseconds to whole microseconds for logging. SystemLog can't print 64-bit integers or floats, so
+/// values are limited to 32 bits, or about 35 minutes either way.
+/// @param ns time in nanoseconds.
+/// @returns the same time in microseconds.
+long to_us(NanoTime ns) { return static_cast<long>(std::clamp<NanoTime>(ns / 1000, -INT32_MAX, INT32_MAX)); }
+
+} // namespace
 
 namespace Comms {
 
@@ -22,6 +33,9 @@ bool EthernetComms::init(uint32_t data_rate) {
                        qn::Ethernet.localIP()[1], qn::Ethernet.localIP()[2], qn::Ethernet.localIP()[3], m_teensy_port);
 #endif
     }
+
+    // start timer
+    qn::EthernetIEEE1588.begin();
 
     // begin the UDP server
     uint8_t udp_status = m_udp_server.begin(m_teensy_port);
@@ -69,6 +83,12 @@ bool EthernetComms::init(uint32_t data_rate) {
     // ethernet is now setup and udp server is online
     SystemLog.info(Subsystem::COMMS, "EthernetComms: Ethernet online!\n");
 
+    // start PTP manager
+    m_ptp.begin();
+    m_ptp.setKp(0.5);
+    m_ptp.setKi(0.1);
+    m_last_ptp_update_time = micros();
+
     // set the initialized flag
     m_initialized = true;
 
@@ -85,6 +105,7 @@ bool EthernetComms::init(uint32_t data_rate) {
 
     return true;
 }
+
 bool EthernetComms::send_packet(EthernetPacket &packet, uint32_t packet_size) {
     if (packet_size < PACKET_HEADER_SIZE || packet_size > ETHERNET_PACKET_MAX_SIZE) {
 #if defined(COMMS_DEBUG)
@@ -183,6 +204,67 @@ void EthernetComms::check_connection() {
     }
 
     return;
+}
+
+void EthernetComms::update() {
+    if (!m_initialized)
+        return;
+
+    const uint32_t now = micros();
+
+    if (now - m_last_ptp_update_time < m_ptp_update_period)
+        return;
+    m_last_ptp_update_time = now;
+
+    // only try updating if the physical link is up
+    if (is_link_up())
+        m_ptp.update();
+
+    log_ptp_status();
+}
+
+void EthernetComms::log_ptp_status() {
+    const uint32_t now = millis();
+    const bool synced = m_ptp.isSynced();
+    const uint32_t since_last_log = now - m_last_ptp_status_log_time;
+
+    if (synced != m_ptp_logged_synced && since_last_log >= m_ptp_change_log_period) {
+        if (synced) {
+            SystemLog.info(Subsystem::COMMS, "PTP synced, offset: %ld us, delay: %ld us\n", to_us(m_ptp.getOffset()),
+                           to_us(m_ptp.getDelay()));
+        } else {
+            SystemLog.warn(Subsystem::COMMS, "PTP lost sync, offset: %ld us, delay: %ld us\n", to_us(m_ptp.getOffset()),
+                           to_us(m_ptp.getDelay()));
+        }
+        m_ptp_logged_synced = synced;
+        m_last_ptp_status_log_time = now;
+    } else if (!synced && since_last_log >= m_ptp_unsynced_log_period) {
+        SystemLog.warn(Subsystem::COMMS, "PTP not synced, waiting for the Jetson\n");
+        m_last_ptp_status_log_time = now;
+    }
+
+#ifdef PTP_DEBUG
+    static uint32_t last_debug_log_time = 0;
+    if (now - last_debug_log_time >= 1000) {
+        last_debug_log_time = now;
+        // split into whole seconds and milliseconds, since SystemLog can't print floats
+        const double time = ptp_time();
+        const auto time_s = static_cast<unsigned long>(time);
+        const auto time_ms = static_cast<unsigned long>((time - time_s) * 1000);
+        SystemLog.info(Subsystem::COMMS, "PTP time: %lu.%03lu s, offset: %ld us, delay: %ld us, lock: %d\n", time_s,
+                       time_ms, to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
+    }
+#endif
+}
+
+double EthernetComms::ptp_time() {
+    // this also covers Ethernet not having started, when the timer can't be read
+    if (!m_ptp.isSynced())
+        return 0.0;
+
+    timespec now;
+    qn::EthernetIEEE1588.readTimer(now);
+    return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
 }
 
 } // namespace Comms

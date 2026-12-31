@@ -159,6 +159,9 @@ void HelloRobot::process_behaviors() {
     }
 }
 void HelloRobot::update_controls() {
+    // stamp the estimate before it's made, since that's closest to when the sensors were read
+    estimated_state_time = Comms::comms_layer.ptp_time();
+
     // step estimates and construct estimated state
     estimator_manager.step(*estimated_state_array, override_request);
     // estimated_state_array.print();
@@ -201,7 +204,7 @@ void HelloRobot::update_controls() {
 void HelloRobot::update_comms() {
     target_state_array->send_to_comms<TargetState>();
     reference_array->send_to_comms<ReferenceState>();
-    estimated_state_array->send_to_comms<EstimatedState>();
+    estimated_state_array->send_to_comms<EstimatedState>(estimated_state_time);
     Comms::Sendable<ConfigurationStatusData> config_status_sendable;
     config_status_sendable.data.is_configured = Comms::comms_layer.is_configured() ? 1 : 0;
     config_status_sendable.send_to_comms();
