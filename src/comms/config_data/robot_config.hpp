@@ -70,7 +70,9 @@ struct RobotConfig {
     std::vector<Motor> motors = {};
     /// @brief Receieved transmitter config.
     Transmitter transmitter;
-    /// @brief The number of config sections recieved so far.
+    /// @brief Whether the transmitter config arrived.
+    bool transmitter_received = false;
+    /// @brief The number of different config sections received so far. Duplicates are not counted.
     uint32_t num_sections_received = 0;
     /// @brief When the last config packet arrived, from micros().
     uint32_t last_packet_us = 0;
