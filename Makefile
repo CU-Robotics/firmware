@@ -60,6 +60,9 @@ HOST_TEST_SRC_test_safety := $(TEST_DIR)/test_safety/test_main.cpp src/utils/saf
 HOST_TEST_SRC_test_control_loop := $(TEST_DIR)/test_control_loop/test_main.cpp $(TEST_DIR)/test_control_loop/hardware_stub.cpp \
 	$(wildcard src/controls/*.cpp) $(wildcard src/filters/*.cpp) src/utils/safety_state.cpp src/utils/system_log.cpp \
 	src/utils/vector_math.cpp src/utils/wrapping.cpp
+HOST_TEST_SRC_test_config := $(TEST_DIR)/test_config/test_main.cpp src/comms/data/hive_data.cpp src/utils/system_log.cpp
+# uint32_t is unsigned long on the Teensy, so the %lu in the comms structs warns only on the host.
+$(TEST_BUILD_DIR)/test_config: HOST_TEST_CXXFLAGS += -Wno-format -Wno-format-security
 
 TEENSY_SRC_DIRS := teensy4
 LIBRARY_SRC_DIRS := libraries
@@ -97,7 +100,7 @@ ARCH_FLAGS := -mcpu=cortex-m7 -mfloat-abi=hard -mfpu=fpv5-d16 -mthumb
 BOARD_DEFINES := -DF_CPU=600000000 -D__IMXRT1062__ -DTEENSYDUINO=159 -DARDUINO_TEENSY41 -DARDUINO=10813
 USB_DEFINES := -DUSB_CUSTOM -DLAYOUT_US_ENGLISH
 # QNEthernet/lwIP config (kept out of the vendored library so it can be updated as a drop-in)
-QNETHERNET_DEFINES := -DLWIP_TCP=0 -DMEMP_NUM_TCP_PCB=0 -DLWIP_DHCP=0 -DLWIP_ICMP=0 -DLWIP_IGMP=0 -DMEMP_NUM_IGMP_GROUP=0
+QNETHERNET_DEFINES := -DLWIP_TCP=0 -DMEMP_NUM_TCP_PCB=0 -DLWIP_DHCP=0 -DLWIP_ICMP=0
 PROJECT_DEFINES := $(BOARD_DEFINES) $(USB_DEFINES) -DFIRMWARE $(FEATURE_DEFINES) $(QNETHERNET_DEFINES)
 
 # -MMD: Generate dependency files for each source file
