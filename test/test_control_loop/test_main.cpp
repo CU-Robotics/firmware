@@ -110,6 +110,7 @@ struct GimbalRig {
     Cfg::RobotConfig config{};
     CANManager can;
     SensorManager sensors;
+    RefData ref;
     std::unique_ptr<ControlLoop> loop;
 
     explicit GimbalRig(bool has_pitch) {
@@ -158,7 +159,7 @@ struct GimbalRig {
         config.estimators.push_back(estimator);
 
         loop = std::make_unique<ControlLoop>(config.states);
-        loop->init(config, sensors, can);
+        loop->init(config, sensors, can, ref);
     }
 
     void run_for_a_second() {
