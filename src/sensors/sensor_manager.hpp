@@ -42,6 +42,17 @@ class SensorManager {
 
     /// @brief Call each sensor's read function to update their data
     void read();
+
+    /// @brief Block until every buff encoder and ICM that an estimator uses has a valid reading.
+    /// Never gives up, so a sensor that recovers or is reseated lets boot continue without a
+    /// power cycle. Logs the sensors still missing every 500 ms.
+    /// Leaves a new read cycle requested on return, like request_read().
+    void wait_for_first_read();
+
+    /// @brief Whether any buff encoder or ICM that an estimator uses is stale
+    /// @param log_stale log the name of each stale sensor
+    /// @return true if a sensor an estimator relies on has no recent valid reading
+    bool required_sensors_stale(bool log_stale = false);
     /// @brief Call each sensor's send_to_comms function to send their data to comms
     void send_to_comms();
     /// @brief Triggers the live dashboard for any supported sensors
@@ -77,6 +88,10 @@ class SensorManager {
     std::vector<std::shared_ptr<BuffEncoder>> encoders;
     /// @brief Pointer for the ICM IMU
     std::shared_ptr<ICM20649> icm_imu = nullptr;
+    /// @brief Buff encoders that at least one configured estimator uses
+    std::vector<std::shared_ptr<BuffEncoder>> required_encoders;
+    /// @brief Whether a configured estimator uses the ICM IMU
+    bool icm_required = false;
     /// @brief Index of which buff encoder we are currently reading from
     volatile uint8_t encoder_index = 0;
     /// @brief true if we are currently performing DMA reads on the buff encoders

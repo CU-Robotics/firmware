@@ -1,6 +1,7 @@
 #include "ICM20649.hpp"
 #include "comms/data/sendable.hpp"
 #include "utils/safety.hpp"
+#include "utils/system_log.hpp"
 #include <Adafruit_ICM20X.h>
 
 const SPISettings ICM20649::m_settings = SPISettings(1000000, ICM20649_BITORDER, SPI_MODE0);
@@ -64,6 +65,9 @@ void ICM20649::init() {
 
     Serial.printf("ICM CALIBRATION COMPLETE! Offsets: X: %f, Y: %f, Z: %f\n", gyro_offset_x, gyro_offset_y,
                   gyro_offset_z);
+
+    // Only reads taken after calibration count as the first valid reading.
+    reads_since_valid = SENSOR_STALE_READS;
 }
 void ICM20649::request_read() {
     if (config.communication_protocol != Cfg::CommunicationProtocol::SPI)
@@ -82,6 +86,29 @@ void ICM20649::request_read() {
 }
 
 void ICM20649::read() {
+    if (parse_reading()) {
+        reads_since_valid = 0;
+        return;
+    }
+    if (reads_since_valid < SENSOR_STALE_READS && ++reads_since_valid == SENSOR_STALE_READS) {
+        SystemLog.error(Subsystem::SENSORS, "ICM IMU %u stopped giving valid readings\n",
+                        static_cast<uint32_t>(config.imu_name));
+    }
+    // A dead IMU must not leave its last rates in place: the gimbal estimator
+    // integrates them, so a frozen 10 rad/s would keep spinning the yaw estimate.
+    // Report zero rotation instead. The getters subtract the calibration offsets,
+    // so the raw rates are set to the offsets, not to 0.
+    if (reads_since_valid >= SENSOR_STALE_READS) {
+        gyro_X = offset_X;
+        gyro_Y = offset_Y;
+        gyro_Z = offset_Z;
+        comms_data.gyro_X = gyro_X;
+        comms_data.gyro_Y = gyro_Y;
+        comms_data.gyro_Z = gyro_Z;
+    }
+}
+
+bool ICM20649::parse_reading() {
     if (config.communication_protocol == Cfg::CommunicationProtocol::I2C) {
         // get the event data from the sensor class
         sensor.getEvent(&accel, &gyro, &temp);
@@ -107,6 +134,7 @@ void ICM20649::read() {
         comms_data.gyro_Y = gyro_Y;
         comms_data.gyro_Z = gyro_Z;
         comms_data.temperature = temperature;
+        return true;
     }
     if (transfer_in_progress) {
         if (spi_event) {
@@ -119,6 +147,19 @@ void ICM20649::read() {
             transfer_in_progress = false;
 
             arm_dcache_delete(rx_buffer, sizeof(rx_buffer));
+
+            // A dead or unplugged sensor holds MISO low or high, so every data byte
+            // reads 0x00 or 0xFF. Reject that frame instead of parsing it as zeros.
+            bool all_zero = true, all_ones = true;
+            for (int i = 1; i < 15; i++) {
+                if (rx_buffer[i] != 0x00)
+                    all_zero = false;
+                if (rx_buffer[i] != 0xFF)
+                    all_ones = false;
+            }
+            if (all_zero || all_ones) {
+                return false;
+            }
 
             // Parse the 14 bytes into the AdafruitIMUSensor protected variables
 
@@ -150,12 +191,11 @@ void ICM20649::read() {
             comms_data.gyro_Y = gyro_Y;
             comms_data.gyro_Z = gyro_Z;
             comms_data.temperature = (raw_temp / 333.87f) + 21.0f; // Comfirm scaling is correct
-
-        } else {
-            // Transfer didn't finish. Retain old state.
-            return;
+            return true;
         }
+        // Transfer didn't finish. Retain old state.
     }
+    return false;
 }
 
 void ICM20649::send_to_comms() const {
