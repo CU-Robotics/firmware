@@ -23,8 +23,9 @@ class EstimatorManager {
     /// @param estimator_configurations vector of estimator configurations
     /// @param sensor_manager reference to the sensor manager so estimators can grab their sensors
     /// @param can CAN manager reference so estimators can grab their motors
+    /// @param ref_data the ref system's data, which estimators read as they step. Must outlive this object
     void init(const std::vector<Cfg::Estimator> &estimator_configurations, SensorManager &sensor_manager,
-              CANManager &can);
+              CANManager &can, const RefData &ref_data);
 
     /// @brief Steps through every estimator to update the state estimate
     /// @param updated_state_array the current state estimate array, which is updated by each estimator as they step
@@ -38,5 +39,7 @@ class EstimatorManager {
     /// @param estimator_config configuration data for the estimator to be initialized
     /// @param sensor_manager reference to the sensor manager so the estimator can grab its sensors
     /// @param can CAN manager reference so the estimator can grab its motors
-    void init_estimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can);
+    /// @param ref_data the ref system's data for the estimator to read
+    void init_estimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
+                        const RefData &ref_data);
 };

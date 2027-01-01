@@ -2,6 +2,7 @@
 
 #include "comms/config_data/estimator.hpp"
 #include "robot_state_array.hpp"
+#include "sensors/RefSystemPacketDefs.hpp"
 #include "sensors/can/can_manager.hpp"
 #include "sensors/encoder_source.hpp"
 #include "sensors/gyro_source.hpp"
@@ -271,6 +272,8 @@ struct FlywheelEstimator : public Estimator {
   private:
     /// @brief can pointer from EstimatorManager
     CANManager *can;
+    /// @brief the ref system's data, for the speed it measured the last ball at
+    const RefData &ref_data;
     /// @brief calculated flywheel state from ref
     float projectile_speed_ref;
 
@@ -301,8 +304,9 @@ struct FlywheelEstimator : public Estimator {
     /// @param can reference to the CAN manager to get motor objects so we can read directly from motors for flywheel
     /// velocity
     /// @param available_states vector of state names that are available
+    /// @param ref_data the ref system's data. Must outlive this object
     FlywheelEstimator(const Cfg::Estimator &estimator_config, SensorManager &sensor_manager, CANManager &can,
-                      std::vector<Cfg::StateName> available_states);
+                      std::vector<Cfg::StateName> available_states, const RefData &ref_data);
 
     /// @copydoc Estimator::step_states
     void step_states(RobotStateArray &updated_state_array, const RobotStateArray &previous_state_array, int override);
