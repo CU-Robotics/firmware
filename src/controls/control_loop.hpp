@@ -135,6 +135,8 @@ class ControlLoop {
     /// @brief Motors to zero while disarmed. Set by init
     CANManager *m_can = nullptr;
 
+    /// @brief Whether the robot has a feeder: the engineer has no shooter
+    bool m_has_feeder = false;
     /// @brief Whether the robot has a lower feeder
     bool m_has_lower_feeder = false;
 
