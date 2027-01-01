@@ -57,14 +57,15 @@ class RobotStateArray {
     // This will convert the state array to a format that can be sent to comms and then send it.
     // The tempalte paramater T is the type of state array to send (eg. target reference state, estimated state) and is
     // used to determine the comms packet format to send.
-    template <typename T> void send_to_comms() const {
+    /// @param ptp_time PTP time of the states in seconds, or 0 if there is none
+    template <typename T> void send_to_comms(double ptp_time = 0.0) const {
         Comms::Sendable<T> sendable;
         for (size_t i = 0; i < NUM_STATES; i++) {
             if (robot_states[i].has_value()) {
                 sendable.data.state[i] = robot_states[i]->get_raw();
             }
         }
-        sendable.data.time = millis();
+        sendable.data.ptp_time = ptp_time;
         sendable.send_to_comms();
     }
 

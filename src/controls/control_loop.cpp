@@ -10,8 +10,7 @@ ControlLoop::ControlLoop(const std::vector<Cfg::State> &state_configs)
     for (const auto &state_config : state_configs) {
         if (state_config.name == Cfg::StateName::LowerFeeder) {
             m_has_lower_feeder = true;
-        } else if (state_config.name == Cfg::StateName::Feeder) {
-            m_has_feeder = true;
+            break;
         }
     }
 }
@@ -28,9 +27,7 @@ void ControlLoop::init(const Cfg::RobotConfig &config, SensorManager &sensor_man
 
 void ControlLoop::set_hive_targets(const State::Raw states[NUM_STATES]) {
     m_targets.from_comms_packet(states);
-    if (m_has_feeder) {
-        m_last_feed = m_targets[Cfg::StateName::Feeder].get_position();
-    }
+    m_last_feed = m_targets[Cfg::StateName::Feeder].get_position();
 }
 
 void ControlLoop::override_estimates(const RobotStateArray &states) {
@@ -82,10 +79,6 @@ bool ControlLoop::check_safety(const SafetyInputs &inputs) {
 }
 
 void ControlLoop::recover_jammed_feeder(const ControlInputs &inputs) {
-    if (!m_has_feeder) {
-        return;
-    }
-
     float current_feed = m_estimates[Cfg::StateName::Feeder].get_position();
     float target_feed = m_targets[Cfg::StateName::Feeder].get_position();
     if ((m_feed - current_feed > 2 && inputs.teensy_mode) || (target_feed - current_feed > 2 && inputs.hive_mode)) {
@@ -98,10 +91,6 @@ void ControlLoop::recover_jammed_feeder(const ControlInputs &inputs) {
 }
 
 void ControlLoop::hold_feeder_position() {
-    if (!m_has_feeder) {
-        return;
-    }
-
     m_governor.hold_position(Cfg::StateName::Feeder, m_estimates[Cfg::StateName::Feeder].get_position());
     if (m_has_lower_feeder) {
         m_governor.hold_position(Cfg::StateName::LowerFeeder, m_estimates[Cfg::StateName::LowerFeeder].get_position());

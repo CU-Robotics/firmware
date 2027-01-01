@@ -10,6 +10,9 @@ StereoCamTrigger::StereoCamTrigger(const Cfg::StereoCamTrigger &config)
     : Sensor(), config(config), comms_data(config.camera_trigger_name) {}
 
 void StereoCamTrigger::track_exposures() {
+    // read the time first, since the cameras are triggered by the rising edge
+    const double trigger_time = Comms::comms_layer.ptp_time();
+
     // generate HIGH pulse with given width to create square wave
     digitalWrite(config.digital_trigger_pin_1, HIGH);
     digitalWrite(config.digital_trigger_pin_2, HIGH);
@@ -25,6 +28,7 @@ void StereoCamTrigger::track_exposures() {
         // copy the estimated state map to the local estimated state map
         estimated_state_map_interrupt_safe->fill_state_array(comms_data.state);
         comms_data.frame_count = counter;
+        comms_data.ptp_time = trigger_time;
     }
 }
 
