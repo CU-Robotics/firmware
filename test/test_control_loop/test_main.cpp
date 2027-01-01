@@ -75,7 +75,123 @@ SafetyInputs ready() {
     return inputs;
 }
 
+struct FakeMotor : Motor {
+    FakeMotor() : Motor(Cfg::Motor{}) {}
+    void init() override {}
+    int read(CAN_message_t &) override { return 0; }
+    int write(CAN_message_t &) const override { return 0; }
+    void zero_motor() override {}
+    void execute_motor_torque_command(float) override {}
+};
+
+struct FakeEncoder : Sensor, EncoderSource {
+    explicit FakeEncoder(float angle) : angle(angle) {}
+    void init() override {}
+    void read() override {}
+    void send_to_comms() const override {}
+    float get_angle() const override { return angle; }
+    float angle;
+};
+
+// An IMU turning about its z axis
+struct FakeGyro : Sensor, GyroSource {
+    explicit FakeGyro(float rate) : rate(rate) {}
+    void init() override {}
+    void read() override {}
+    void send_to_comms() const override {}
+    float get_gyro_X() override { return 0; }
+    float get_gyro_Y() override { return 0; }
+    float get_gyro_Z() override { return rate; }
+    float rate;
+};
+
+// A control loop with the gimbal and chassis estimator, turning at 0.5 rad/s with the yaw encoder at 0.3 rad
+struct GimbalRig {
+    Cfg::RobotConfig config{};
+    CANManager can;
+    SensorManager sensors;
+    RefData ref;
+    std::unique_ptr<ControlLoop> loop;
+
+    explicit GimbalRig(bool has_pitch) {
+        using StateUse = Cfg::GenericEstimatorStateUse;
+        using SensorUse = Cfg::GenericSensorUse;
+        Cfg::Estimator estimator{};
+        estimator.estimator_type = Cfg::EstimatorType::GimbalAndChassis;
+        auto use_state = [&](StateUse use, StateName name, Cfg::StateOrder governor_type) {
+            estimator.generic_state_uses_to_names[static_cast<size_t>(use)] = name;
+            Cfg::State state = make_state(name, governor_type);
+            state.physical_limits = state.reference_limits;
+            // the chassis heading's velocity jumps on the first loop, if the yaw encoder isn't at 0
+            state.max_error_exceed_time_us = 100000;
+            config.states.push_back(state);
+        };
+        auto use_sensor = [&](SensorUse use, Cfg::SensorName name, std::shared_ptr<Sensor> sensor) {
+            estimator.generic_sensor_uses_to_names[static_cast<size_t>(use)] = name;
+            sensors.sensors[name] = sensor;
+        };
+        use_state(StateUse::ChassisX, StateName::ChassisX, Cfg::StateOrder::Velocity);
+        use_state(StateUse::ChassisY, StateName::ChassisY, Cfg::StateOrder::Velocity);
+        use_state(StateUse::ChassisHeading, StateName::ChassisHeading, Cfg::StateOrder::Velocity);
+        use_state(StateUse::GimbalYaw, StateName::GimbalYaw, Cfg::StateOrder::Position);
+        use_sensor(SensorUse::YawBuffEncoder, Cfg::SensorName::YawBuffEncoder, std::make_shared<FakeEncoder>(0.3f));
+        use_sensor(SensorUse::YawIcmImu, Cfg::SensorName::YawIcmImu, std::make_shared<FakeGyro>(0.5f));
+        if (has_pitch) {
+            use_state(StateUse::GimbalPitch, StateName::GimbalPitch, Cfg::StateOrder::Position);
+            use_sensor(SensorUse::PitchBuffEncoder, Cfg::SensorName::PitchBuffEncoder,
+                       std::make_shared<FakeEncoder>(0.2f));
+        }
+
+        const Cfg::MotorName wheels[] = {Cfg::MotorName::Chassis1, Cfg::MotorName::Chassis2, Cfg::MotorName::Chassis3,
+                                         Cfg::MotorName::Chassis4};
+        for (size_t i = 0; i < 4; i++) {
+            estimator.generic_motor_uses_to_names[i] = wheels[i];
+            can.motors[wheels[i]] = std::make_shared<FakeMotor>();
+        }
+
+        estimator.sensor_info.yaw_axis_vector[2] = 1;
+        estimator.sensor_info.pitch_axis_vector[0] = 1;
+        estimator.sensor_info.yaw_encoder_direction = 1;
+        estimator.sensor_info.pitch_encoder_direction = 1;
+        estimator.sensor_info.chassis_x_to_motor_rad = 1;
+        estimator.sensor_info.chassis_y_to_motor_rad = 1;
+        estimator.sensor_info.chassis_rad_to_motor_rad = 1;
+        config.estimators.push_back(estimator);
+
+        loop = std::make_unique<ControlLoop>(config.states);
+        loop->init(config, sensors, can, ref);
+    }
+
+    void run_for_a_second() {
+        for (int i = 0; i < 1000; i++) {
+            host_fake_micros += 1000;
+            loop->update_estimates();
+            loop->update_controls(hive());
+        }
+    }
+
+    float estimate(StateName name) { return loop->estimates()[name].get_position(); }
+};
+
 } // namespace
+
+// Estimates
+
+void test_gimbal_estimator_reads_the_pitch_encoder() {
+    GimbalRig rig(true);
+    rig.run_for_a_second();
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.2f, rig.estimate(StateName::GimbalPitch));
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.5f, rig.estimate(StateName::GimbalYaw));
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.3f, rig.estimate(StateName::ChassisHeading));
+}
+
+void test_gimbal_estimator_runs_without_a_pitch() {
+    GimbalRig rig(false);
+    rig.run_for_a_second();
+    TEST_ASSERT_FALSE(rig.loop->estimates().has_state(StateName::GimbalPitch));
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.5f, rig.estimate(StateName::GimbalYaw));
+    TEST_ASSERT_FLOAT_WITHIN(1e-3f, 0.3f, rig.estimate(StateName::ChassisHeading));
+}
 
 // References
 
@@ -181,6 +297,15 @@ void test_lower_feeder_sets_the_manual_feed() {
     TEST_ASSERT_EQUAL_FLOAT(5.0f, rig.loop->feed());
 }
 
+void test_a_robot_without_a_feeder_runs() {
+    Rig rig({});
+    State::Raw states[NUM_STATES] = {};
+    rig.loop->set_hive_targets(states);
+    rig.step(hive());
+    TEST_ASSERT_FALSE(rig.loop->check_safety(SafetyInputs{}));
+    TEST_ASSERT_EQUAL_FLOAT(0.0f, rig.loop->feed());
+}
+
 // Safety
 
 void test_motors_are_zeroed_only_while_disarmed() {
@@ -275,6 +400,8 @@ void test_the_loop_applies_fast_mode_only_when_asked() {
 
 void setup() {
     UNITY_BEGIN();
+    RUN_TEST(test_gimbal_estimator_reads_the_pitch_encoder);
+    RUN_TEST(test_gimbal_estimator_runs_without_a_pitch);
     RUN_TEST(test_references_start_at_the_estimates);
     RUN_TEST(test_references_move_to_the_targets);
     RUN_TEST(test_mode_change_restarts_references_from_the_estimates);
@@ -284,6 +411,7 @@ void setup() {
     RUN_TEST(test_feeder_two_balls_behind_is_not_jammed);
     RUN_TEST(test_disarmed_feeder_holds_and_snaps_the_manual_feed);
     RUN_TEST(test_lower_feeder_sets_the_manual_feed);
+    RUN_TEST(test_a_robot_without_a_feeder_runs);
     RUN_TEST(test_motors_are_zeroed_only_while_disarmed);
     RUN_TEST(test_each_safety_input_reaches_its_reason);
     RUN_TEST(test_fast_mode_turns_to_the_nearest_diagonal);

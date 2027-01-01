@@ -208,7 +208,10 @@ struct GimbalAndChassisEstimator : public Estimator {
 
     /// @brief BuffEncoder on the yaw
     std::shared_ptr<EncoderSource> buff_enc_yaw;
-    /// @brief BuffEncoder on the pitch
+    /// @brief whether the config gives this robot a pitch encoder. Without one (the engineer's arm base) nothing about
+    /// a gimbal pitch is estimated
+    bool has_pitch_encoder;
+    /// @brief BuffEncoder on the pitch, null without one
     std::shared_ptr<EncoderSource> buff_enc_pitch;
     /// @brief ICM20649 IMU
     std::shared_ptr<GyroSource> icm_imu;
@@ -230,7 +233,7 @@ struct GimbalAndChassisEstimator : public Estimator {
     const Cfg::StateName &chassis_heading_state;
     /// @brief state name for the yaw axis
     const Cfg::StateName &yaw_state;
-    /// @brief state name for the pitch axis
+    /// @brief state name for the pitch axis, unset without a pitch encoder
     const Cfg::StateName &pitch_state;
 
     /// @brief error monitor for chassis x axis estimates
