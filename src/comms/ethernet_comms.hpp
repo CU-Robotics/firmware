@@ -3,6 +3,7 @@
 #include <Arduino.h>
 
 #include <QNEthernet.h>
+#include <t41-ptp.h>
 namespace qn = qindesign::network;
 
 #include "comms/ethernet_packet.hpp" // for EthernetPacket
@@ -115,9 +116,22 @@ class EthernetComms {
     /// @brief Cycle comms, this issues packet read and write calls
     // std::optional<EthernetPacket> sendReceive(EthernetPacket& outgoing_packet);
 
+    /// @brief Handle any periodic updates, including PTP updates.
+    void update();
+
+    /// @brief Get the current PTP time, which follows the Jetson's real-time clock.
+    /// @return Seconds since the Unix epoch, or 0 if the clock isn't synced
+    /// @note Safe to call from an interrupt, but not inside a noInterrupts() block, since reading the timer turns
+    /// interrupts back on
+    double ptp_time();
+
   private:
     /// @brief Check to see if the connection is still alive. This acts on a timeout of the last packet received
     void check_connection();
+
+    /// @brief Log when PTP syncs or loses sync, and a reminder every so often while it isn't synced. Define PTP_DEBUG
+    /// to also log the time, offset, delay and lock count every second.
+    void log_ptp_status();
 
   private:
     /// @brief The Teensy's static IP
@@ -189,6 +203,32 @@ class EthernetComms {
 
     /// @brief Timer for the regulation time
     Timer m_regulation_timer;
+
+    /// @brief PTP manager
+    l3PTP m_ptp{
+        false, // master
+        true,  // slave
+        false  // p2p
+    };
+
+    /// @brief Time at which PTP polls for updates in microseconds
+    const uint32_t m_ptp_update_period = 10000;
+
+    /// @brief Last time PTP manager polled in microseconds
+    uint32_t m_last_ptp_update_time = 0;
+
+    /// @brief Shortest time between a PTP status message and one about a sync change, in milliseconds. Keeps the log
+    /// readable if the sync keeps coming and going. A change that's undone within this time isn't logged.
+    const uint32_t m_ptp_change_log_period = 10000;
+
+    /// @brief Time between reminders that PTP isn't synced, in milliseconds
+    const uint32_t m_ptp_unsynced_log_period = 30000;
+
+    /// @brief Last time a PTP status message was logged, in milliseconds
+    uint32_t m_last_ptp_status_log_time = 0;
+
+    /// @brief Whether PTP was synced according to the last sync change that was logged
+    bool m_ptp_logged_synced = false;
 };
 
 } // namespace Comms
