@@ -1,0 +1,36 @@
+<map id="Graphical Class Hierarchy" name="Graphical Class Hierarchy">
+<area shape="rect" id="node1" href="$structComms_1_1CommsData.html" title="base class for all data structs that want to be sent over comms." alt="" coords="5,816,151,843"/>
+<area shape="rect" id="node2" href="$structBigTestData.html" title="Data struct for testing purposes." alt="" coords="259,5,353,32"/>
+<area shape="rect" id="node3" href="$structBuffEncoderData.html" title="Structure for the buff encoder sensor." alt="" coords="247,56,365,83"/>
+<area shape="rect" id="node4" href="$structCfg_1_1BuffEncoder.html" title="Buff encoder configuration struct." alt="" coords="247,107,365,133"/>
+<area shape="rect" id="node5" href="$structCfg_1_1ConfigStart.html" title="The ConfigStart struct is the first packet sent from comms to controls to indicate the start of the c..." alt="" coords="250,157,362,184"/>
+<area shape="rect" id="node6" href="$structCfg_1_1Controller.html" title="Controller configuration struct. This struct contains all the configuration data for a controller,..." alt="" coords="255,208,357,235"/>
+<area shape="rect" id="node7" href="$structCfg_1_1D200Lidar.html" title="D200 Lidar configuration struct." alt="" coords="253,259,359,285"/>
+<area shape="rect" id="node8" href="$structCfg_1_1Estimator.html" title="The Estimator struct represents the configuration for an estimator, including its type,..." alt="" coords="255,309,357,336"/>
+<area shape="rect" id="node9" href="$structCfg_1_1IcmImu.html" title="ICM IMU configuration struct." alt="" coords="260,360,352,387"/>
+<area shape="rect" id="node10" href="$structCfg_1_1LimitSwitch.html" title="Limit switch configuration struct." alt="" coords="247,411,365,437"/>
+<area shape="rect" id="node11" href="$structCfg_1_1LsmImu.html" title="LSM IMU configuration struct." alt="" coords="258,461,354,488"/>
+<area shape="rect" id="node12" href="$structCfg_1_1Motor.html" title="The Motor struct represents the configuration for a motor, including its controller type,..." alt="" coords="265,512,347,539"/>
+<area shape="rect" id="node13" href="$structCfg_1_1RevEncoder.html" title="Rev encoder configuration struct." alt="" coords="247,563,365,589"/>
+<area shape="rect" id="node14" href="$structCfg_1_1State.html" title="The State struct represents the configuration for a state, including its reference limits,..." alt="" coords="267,613,345,640"/>
+<area shape="rect" id="node15" href="$structCfg_1_1StereoCamTrigger.html" title="Stereo camera trigger configuration struct." alt="" coords="229,664,383,691"/>
+<area shape="rect" id="node16" href="$structCfg_1_1Transmitter.html" title="The Transmitter struct represents the configuration for a transmitter, including its type and any spe..." alt="" coords="249,715,363,741"/>
+<area shape="rect" id="node17" href="$structCommsRefData.html" title="Mega struct fo al of the ref data we want to send over comms." alt="" coords="249,765,363,792"/>
+<area shape="rect" id="node18" href="$structConfigurationStatusData.html" title="Data struct for the configuration status of the robot. This is sent from firmware to indicate the sta..." alt="" coords="225,816,387,843"/>
+<area shape="rect" id="node19" href="$structDR16Data.html" title="data struct for sending DR16 transmitter data to comms" alt="" coords="265,867,347,893"/>
+<area shape="rect" id="node20" href="$structET16SData.html" title="data struct for sending ET16S transmitter data to comms" alt="" coords="262,917,350,944"/>
+<area shape="rect" id="node21" href="$structEstimatedState.html" title="Comms data struct for sending the estimated state." alt="" coords="251,968,361,995"/>
+<area shape="rect" id="node22" href="$structICMSensorData.html" title="Structure for the ICM sensor." alt="" coords="249,1019,363,1045"/>
+<area shape="rect" id="node23" href="$structLidarDataPacketSI.html" title="data for a singular LiDAR packet (SI units)" alt="" coords="240,1069,372,1096"/>
+<area shape="rect" id="node24" href="$structLimitSwitchData.html" title="Limit switch data for comms." alt="" coords="247,1120,365,1147"/>
+<area shape="rect" id="node25" href="$structLsmSensorData.html" title="Structure for the LSM sensor." alt="" coords="248,1171,364,1197"/>
+<area shape="rect" id="node26" href="$structMotorStateData.html" title="Motor state data for comms." alt="" coords="249,1221,363,1248"/>
+<area shape="rect" id="node27" href="$structOverrideState.html" title="Comms data struct for sending the override state. This is used to override firmware&#39;s estimated state..." alt="" coords="255,1272,357,1299"/>
+<area shape="rect" id="node28" href="$structReferenceState.html" title="Comms data struct for sending the reference state output by the reference governor." alt="" coords="250,1323,362,1349"/>
+<area shape="rect" id="node29" href="$structRevSensorData.html" title="Structure for the Rev encoder sensor." alt="" coords="249,1373,363,1400"/>
+<area shape="rect" id="node30" href="$structStereoCamTriggerData.html" title="Structure to send stereo cam trigger data to comms." alt="" coords="229,1424,383,1451"/>
+<area shape="rect" id="node31" href="$structStereoCameraSignalCounterSync.html" title="comms packet used to reset the frame counters on both stereo cameras" alt="" coords="199,1475,413,1501"/>
+<area shape="rect" id="node32" href="$structTargetState.html" title="Comms data struct for sending the target reference state." alt="" coords="261,1525,351,1552"/>
+<area shape="rect" id="node33" href="$structTestData.html" title="Data struct for testing purposes." alt="" coords="269,1576,343,1603"/>
+<area shape="rect" id="node34" href="$structTestLatencyData.html" title="Struct used to measure the round trip latency of the comms system." alt="" coords="245,1627,367,1653"/>
+</map>

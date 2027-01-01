@@ -1,0 +1,9 @@
+<map id="StereoCamTrigger" name="StereoCamTrigger">
+<area shape="rect" id="node1" title="define to enable FPS logging in the timer interrupt callback (debugging)" alt="" coords="195,199,321,225"/>
+<area shape="rect" id="node2" href="$classSensor.html" title="Abstract class representing a sensor. All sensors should inherit from this class." alt="" coords="5,95,68,121"/>
+<area shape="rect" id="node3" href="$structCfg_1_1StereoCamTrigger.html" title="Stereo camera trigger configuration struct." alt="" coords="92,95,245,121"/>
+<area shape="rect" id="node4" href="$structComms_1_1CommsData.html" title="base class for all data structs that want to be sent over comms." alt="" coords="125,5,271,32"/>
+<area shape="rect" id="node5" href="$structStereoCamTriggerData.html" title="Structure to send stereo cam trigger data to comms." alt="" coords="270,95,425,121"/>
+<area shape="rect" id="node6" href="$structState_1_1Raw.html" title="Raw state struct for direct access to state values." alt="" coords="305,5,390,32"/>
+<area shape="rect" id="node7" href="$classRobotStateArray.html" title="Manage all of the configured states." alt="" coords="449,95,566,121"/>
+</map>

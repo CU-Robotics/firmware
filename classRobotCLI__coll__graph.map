@@ -1,0 +1,6 @@
+<map id="RobotCLI" name="RobotCLI">
+<area shape="rect" id="node1" title="Command line interface for real&#45;time monitoring and debugging over serial." alt="" coords="241,109,318,136"/>
+<area shape="rect" id="node2" href="$classSensorManager.html" title="Class to manage sensors on the robot." alt="" coords="5,5,119,32"/>
+<area shape="rect" id="node3" href="$classRobotStateArray.html" title="Manage all of the configured states." alt="" coords="221,5,338,32"/>
+<area shape="rect" id="node4" href="$classTransmitterManager.html" title="Manage the configured transmitter." alt="" coords="373,5,511,32"/>
+</map>
