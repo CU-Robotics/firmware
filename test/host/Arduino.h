@@ -18,6 +18,11 @@
 #define PI 3.14159265358979323846
 #endif
 
+#ifndef HALF_PI
+/// @brief A quarter turn in radians.
+#define HALF_PI 1.57079632679489661923
+#endif
+
 /// @brief Arduino output pin mode placeholder.
 constexpr int OUTPUT = 1;
 /// @brief Arduino logic-high level.
