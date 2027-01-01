@@ -71,6 +71,18 @@ void test_duplicate_transmitter_is_not_counted() {
     TEST_ASSERT_FALSE(hive->config.is_configured());
 }
 
+void test_duplicate_does_not_hide_lost_section() {
+    auto hive = std::make_unique<Comms::HiveData>();
+    host_fake_micros = 0;
+    send_start(*hive, 3);
+    send_motor(*hive, 1);
+    send_motor(*hive, 1);
+    send_motor(*hive, 2); // the third section is lost
+    TEST_ASSERT_FALSE(hive->config.is_configured());
+    host_fake_micros += Cfg::CONFIG_STALL_TIMEOUT_US + 1;
+    TEST_ASSERT_TRUE(hive->config.is_stalled(micros()));
+}
+
 // hive-rs#127: 6 sections from a first attempt and all 38 from the next were counted as 44 of 38
 void test_start_drops_sections_of_earlier_attempt() {
     auto hive = std::make_unique<Comms::HiveData>();
@@ -101,14 +113,35 @@ void test_start_after_configured_resets_teensy() {
     TEST_ASSERT_EQUAL_INT(1, teensy_resets);
 }
 
+void test_stalls_only_after_timeout_without_packets() {
+    auto hive = std::make_unique<Comms::HiveData>();
+    host_fake_micros = 3 * Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros())); // still waiting for a start
+
+    send_start(*hive, 3);
+    host_fake_micros += Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros()));
+    send_motors(*hive, 1);
+    host_fake_micros += Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros()));
+    host_fake_micros += 1;
+    TEST_ASSERT_TRUE(hive->config.is_stalled(micros()));
+
+    send_motors(*hive, 2, 2);
+    host_fake_micros += 2 * Cfg::CONFIG_STALL_TIMEOUT_US;
+    TEST_ASSERT_FALSE(hive->config.is_stalled(micros())); // configured
+}
+
 void setup() {
     UNITY_BEGIN();
     RUN_TEST(test_configured_after_all_sections);
     RUN_TEST(test_duplicate_section_is_not_counted);
     RUN_TEST(test_duplicate_transmitter_is_not_counted);
+    RUN_TEST(test_duplicate_does_not_hide_lost_section);
     RUN_TEST(test_start_drops_sections_of_earlier_attempt);
     RUN_TEST(test_sections_after_configured_are_ignored);
     RUN_TEST(test_start_after_configured_resets_teensy);
+    RUN_TEST(test_stalls_only_after_timeout_without_packets);
     UNITY_END();
 }
 
