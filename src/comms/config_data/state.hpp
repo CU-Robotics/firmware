@@ -14,7 +14,15 @@ enum class StateName : uint32_t {
     Flywheels,
     Feeder,
     LowerFeeder,
-    StructPadding, // needed to make the enum size 10 so that rust and cpp structs can work without having padding
+    ArmPitch1,
+    ArmLinear,
+    ArmPitch2,
+    ArmYaw,
+    ArmPitch3,
+    ArmRoll,
+    /// How far apart the claw's jaws are, in meters: 0 is closed. Keep the number of states even (16), so that rust and
+    /// cpp structs can work without having padding
+    Claw,
 
     StateNameCount
 };
