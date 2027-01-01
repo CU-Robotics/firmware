@@ -14,8 +14,30 @@ enum class StateName : uint32_t {
     Flywheels,
     Feeder,
     LowerFeeder,
-    StructPadding, // needed to make the enum size 10 so that rust and cpp structs can work without having padding
+    /// The engineer arm's first pitch joint, which raises the whole arm, in radians.
+    /// 0 is the arm level, and negative raises it.
+    ArmPitch1,
+    /// How far the engineer arm's slide is extended, in meters. 0 is fully retracted, and positive extends it.
+    ArmLinear,
+    /// The engineer arm's second pitch joint, where the forearm hangs from the slide, in radians.
+    /// 0 is the forearm at a right angle to the arm, so straight down when the arm is level.
+    /// Negative folds it back toward the robot.
+    ArmPitch2,
+    /// The engineer arm's yaw joint, which swings the forearm sideways, in radians. 0 is centered.
+    /// Positive swings it to the right, seen from behind the arm with the forearm hanging down.
+    ArmYaw,
+    /// The engineer arm's third pitch joint, which tilts the wrist at the end of the forearm, in radians.
+    /// 0 is the wrist in line with the forearm. With the forearm hanging down, positive tilts the wrist in toward
+    /// the robot and negative tilts it outward.
+    ArmPitch3,
+    /// The engineer arm's roll joint, which spins the claw about the wrist, in radians. 0 is the jaws opening left and
+    /// right. Positive is counterclockwise, seen from above with the wrist hanging down.
+    ArmRoll,
+    /// How far apart the jaws of the engineer's claw are, in meters. 0 is closed, and positive is open.
+    ClawGap,
 
+    /// Counts the number of states. This should always be last.
+    /// Keep the number of states even, so that the Rust and C++ structs match without padding.
     StateNameCount
 };
 
