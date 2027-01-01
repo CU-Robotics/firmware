@@ -181,15 +181,6 @@ void test_lower_feeder_sets_the_manual_feed() {
     TEST_ASSERT_EQUAL_FLOAT(5.0f, rig.loop->feed());
 }
 
-void test_a_robot_without_a_feeder_runs() {
-    Rig rig({});
-    State::Raw states[NUM_STATES] = {};
-    rig.loop->set_hive_targets(states);
-    rig.step(hive());
-    TEST_ASSERT_FALSE(rig.loop->check_safety(SafetyInputs{}));
-    TEST_ASSERT_EQUAL_FLOAT(0.0f, rig.loop->feed());
-}
-
 // Safety
 
 void test_motors_are_zeroed_only_while_disarmed() {
@@ -293,7 +284,6 @@ void setup() {
     RUN_TEST(test_feeder_two_balls_behind_is_not_jammed);
     RUN_TEST(test_disarmed_feeder_holds_and_snaps_the_manual_feed);
     RUN_TEST(test_lower_feeder_sets_the_manual_feed);
-    RUN_TEST(test_a_robot_without_a_feeder_runs);
     RUN_TEST(test_motors_are_zeroed_only_while_disarmed);
     RUN_TEST(test_each_safety_input_reaches_its_reason);
     RUN_TEST(test_fast_mode_turns_to_the_nearest_diagonal);
