@@ -76,8 +76,8 @@ void RobotStateArray::print() const {
             return "ArmPitch3";
         case Cfg::StateName::ArmRoll:
             return "ArmRoll";
-        case Cfg::StateName::Claw:
-            return "Claw";
+        case Cfg::StateName::ClawGap:
+            return "ClawGap";
         case Cfg::StateName::StateNameCount:
             return "Count";
         default:
