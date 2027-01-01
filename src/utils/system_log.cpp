@@ -1,7 +1,11 @@
 #include "system_log.hpp"
 
 // Instantiate the global logger
+#ifdef FW_SIMULATION
+thread_local SystemLogger SystemLog;
+#else
 SystemLogger SystemLog;
+#endif
 
 const char *sys_to_str(Subsystem sys) {
     switch (sys) {
