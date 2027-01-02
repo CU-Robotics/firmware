@@ -248,9 +248,9 @@ void EthernetComms::log_ptp_status() {
     if (now - last_debug_log_time >= 1000) {
         last_debug_log_time = now;
         // split into whole seconds and milliseconds, since SystemLog can't print floats
-        const double time = ptp_time();
-        const auto time_s = static_cast<unsigned long>(time);
-        const auto time_ms = static_cast<unsigned long>((time - time_s) * 1000);
+        const uint64_t time_ns = ptp_time_ns();
+        const auto time_s = static_cast<unsigned long>(time_ns / 1000000000ULL);
+        const auto time_ms = static_cast<unsigned long>(time_ns / 1000000ULL % 1000);
         SystemLog.info(Subsystem::COMMS, "PTP time: %lu.%03lu s, offset: %ld us, delay: %ld us, lock: %d\n", time_s,
                        time_ms, to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
     }
