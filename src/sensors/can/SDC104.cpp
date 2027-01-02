@@ -60,7 +60,8 @@ int SDC104::read(CAN_message_t &msg) {
         m_state.speed = m_velocity_estimate * 2 * PI / m_gear_ratio;
         // the unified position is a 16 bit count over one output revolution, like the other drivers' encoder counts
         float output_rev = m_position_estimate / m_gear_ratio;
-        m_state.position = (uint16_t)((output_rev - floorf(output_rev)) * 65536.0f);
+        // just below a whole turn the fraction rounds up to 1, and 65536 has to wrap to 0: only an integer cast does that
+        m_state.position = (uint16_t)(uint32_t)((output_rev - floorf(output_rev)) * 65536.0f);
         break;
     }
     case CMD_GET_ENCODER_COUNT: {
