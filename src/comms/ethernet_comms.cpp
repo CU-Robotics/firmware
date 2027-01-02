@@ -248,23 +248,23 @@ void EthernetComms::log_ptp_status() {
     if (now - last_debug_log_time >= 1000) {
         last_debug_log_time = now;
         // split into whole seconds and milliseconds, since SystemLog can't print floats
-        const double time = ptp_time();
-        const auto time_s = static_cast<unsigned long>(time);
-        const auto time_ms = static_cast<unsigned long>((time - time_s) * 1000);
+        const uint64_t time_ns = ptp_time_ns();
+        const auto time_s = static_cast<unsigned long>(time_ns / 1000000000ULL);
+        const auto time_ms = static_cast<unsigned long>(time_ns / 1000000ULL % 1000);
         SystemLog.info(Subsystem::COMMS, "PTP time: %lu.%03lu s, offset: %ld us, delay: %ld us, lock: %d\n", time_s,
                        time_ms, to_us(m_ptp.getOffset()), to_us(m_ptp.getDelay()), m_ptp.getLockCount());
     }
 #endif
 }
 
-double EthernetComms::ptp_time() {
+uint64_t EthernetComms::ptp_time_ns() {
     // this also covers Ethernet not having started, when the timer can't be read
     if (!m_ptp.isSynced())
-        return 0.0;
+        return 0;
 
     timespec now;
     qn::EthernetIEEE1588.readTimer(now);
-    return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
+    return static_cast<uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<uint64_t>(now.tv_nsec);
 }
 
 } // namespace Comms

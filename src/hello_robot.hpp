@@ -136,8 +136,8 @@ class HelloRobot {
 
     /// @brief Array containing the current estimated state of the robot.
     std::optional<RobotStateArray> estimated_state_array;
-    /// @brief PTP time of the latest estimated state in seconds, or 0 if the clock wasn't synced
-    double estimated_state_time = 0.0;
+    /// @brief PTP time of the latest estimated state in nanos, or 0 if the clock wasn't synced
+    uint64_t estimated_state_time = 0;
 
     /// @brief Interrupt safe estimated state array
     std::unique_ptr<RobotStateArray> estimated_state_array_interrupt_safe;

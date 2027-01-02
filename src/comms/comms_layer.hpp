@@ -53,9 +53,9 @@ class CommsLayer {
     bool is_ethernet_connected();
 
     /// @brief Get the current PTP time, which follows the Jetson's real-time clock.
-    /// @return Seconds since the Unix epoch, or 0 if the clock isn't synced
-    /// @note See EthernetComms::ptp_time() for where this can be called
-    double ptp_time();
+    /// @return Nanos since the Unix epoch, or 0 if the clock isn't synced
+    /// @note See EthernetComms::ptp_time_ns() for where this can be called
+    uint64_t ptp_time_ns();
 
     /// @brief Check if HID is connected
     /// @return True if connected, false if not
