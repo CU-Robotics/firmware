@@ -11,7 +11,7 @@ struct TargetState : Comms::CommsData {
     TargetState()
         : CommsData(Comms::TypeLabel::TargetState, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
                     sizeof(TargetState)) {}
-    /// @brief PTP time at which the target state was generated, in nanos. Not used at the moment.
+    /// @brief PTP time at which the target state was generated in nanos. Not used at the moment.
     uint64_t ptp_time_ns = 0;
     /// @brief The array of raw state values for each state, indexed by the StateName enum values.
     State::Raw state[static_cast<size_t>(Cfg::StateName::StateNameCount)] = {{0, 0, 0}};
@@ -24,7 +24,7 @@ struct ReferenceState : Comms::CommsData {
     ReferenceState()
         : CommsData(Comms::TypeLabel::ReferenceState, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
                     sizeof(ReferenceState)) {}
-    /// @brief PTP time at which the reference state was generated, in seconds. Not used at the moment.
+    /// @brief PTP time at which the reference state was generated in nanos. Not used at the moment.
     uint64_t ptp_time_ns = 0;
     /// @brief The array of raw state values for each state, indexed by the StateName enum values.
     State::Raw state[static_cast<size_t>(Cfg::StateName::StateNameCount)] = {{0, 0, 0}};
@@ -51,8 +51,8 @@ struct OverrideState : Comms::CommsData {
     OverrideState()
         : CommsData(Comms::TypeLabel::OverrideState, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
                     sizeof(OverrideState)) {}
-    /// @brief PTP time at which the override state was generated, in seconds. Not used at the moment.
-    double ptp_time = 0.0;
+    /// @brief PTP time at which the override state was generated in nanos. Not used at the moment.
+    uint64_t ptp_time_ns = 0;
     /// @brief The array of raw state values for each state, indexed by the StateName enum values.
     State::Raw state[static_cast<size_t>(Cfg::StateName::StateNameCount)] = {{0, 0, 0}};
     /// @brief Whether to actively override firmware's estimated state with this incoming state.
