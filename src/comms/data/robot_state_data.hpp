@@ -11,8 +11,8 @@ struct TargetState : Comms::CommsData {
     TargetState()
         : CommsData(Comms::TypeLabel::TargetState, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
                     sizeof(TargetState)) {}
-    /// @brief PTP time at which the target state was generated, in seconds. Not used at the moment.
-    double ptp_time = 0.0;
+    /// @brief PTP time at which the target state was generated, in nanos. Not used at the moment.
+    uint64_t ptp_time_ns = 0;
     /// @brief The array of raw state values for each state, indexed by the StateName enum values.
     State::Raw state[static_cast<size_t>(Cfg::StateName::StateNameCount)] = {{0, 0, 0}};
 };
@@ -25,7 +25,7 @@ struct ReferenceState : Comms::CommsData {
         : CommsData(Comms::TypeLabel::ReferenceState, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
                     sizeof(ReferenceState)) {}
     /// @brief PTP time at which the reference state was generated, in seconds. Not used at the moment.
-    double ptp_time = 0.0;
+    uint64_t ptp_time_ns = 0;
     /// @brief The array of raw state values for each state, indexed by the StateName enum values.
     State::Raw state[static_cast<size_t>(Cfg::StateName::StateNameCount)] = {{0, 0, 0}};
 };
@@ -37,9 +37,8 @@ struct EstimatedState : Comms::CommsData {
     EstimatedState()
         : CommsData(Comms::TypeLabel::EstimatedState, Comms::PhysicalMedium::Ethernet, Comms::Priority::High,
                     sizeof(EstimatedState)) {}
-    /// @brief PTP time at which the estimated state was generated, in seconds since the Unix epoch. 0 if the clock
-    /// wasn't synced.
-    double ptp_time = 0.0;
+    /// @brief PTP time at which the estimated state was generated in nanos. 0 if the clock wasn't synced.
+    uint64_t ptp_time_ns = 0;
     /// @brief The array of raw state values for each state, indexed by the StateName enum values.
     State::Raw state[static_cast<size_t>(Cfg::StateName::StateNameCount)] = {{0, 0, 0}};
 };

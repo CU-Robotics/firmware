@@ -257,14 +257,14 @@ void EthernetComms::log_ptp_status() {
 #endif
 }
 
-double EthernetComms::ptp_time() {
+uint64_t EthernetComms::ptp_time_ns() {
     // this also covers Ethernet not having started, when the timer can't be read
     if (!m_ptp.isSynced())
         return 0.0;
 
     timespec now;
     qn::EthernetIEEE1588.readTimer(now);
-    return static_cast<double>(now.tv_sec) + static_cast<double>(now.tv_nsec) * 1e-9;
+    return static_cast<uint64_t>(now.tv_sec) * 1000000000ULL + static_cast<uint64_t>(now.tv_nsec);
 }
 
 } // namespace Comms

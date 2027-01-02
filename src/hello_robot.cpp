@@ -160,7 +160,7 @@ void HelloRobot::process_behaviors() {
 }
 void HelloRobot::update_controls() {
     // stamp the estimate before it's made, since that's closest to when the sensors were read
-    estimated_state_time = Comms::comms_layer.ptp_time();
+    estimated_state_time = Comms::comms_layer.ptp_time_ns();
 
     // step estimates and construct estimated state
     estimator_manager.step(*estimated_state_array, override_request);
