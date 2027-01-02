@@ -260,7 +260,7 @@ void EthernetComms::log_ptp_status() {
 uint64_t EthernetComms::ptp_time_ns() {
     // this also covers Ethernet not having started, when the timer can't be read
     if (!m_ptp.isSynced())
-        return 0.0;
+        return 0;
 
     timespec now;
     qn::EthernetIEEE1588.readTimer(now);
